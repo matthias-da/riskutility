@@ -30,6 +30,8 @@
 ^AGENTS\.md$
 ^\.agents$
 ^\.paper-id$
+^reproduce$
 ^LICENSES$
 ^REUSE\.toml$
-^reproduce$
+^CITATION\.cff$
+^\.zenodo\.json$

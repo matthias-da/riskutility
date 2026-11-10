@@ -1,0 +1,41 @@
+{
+  "upload_type": "software",
+  "title": "riskutility: Disclosure Risk and Data Utility Metrics for Synthetic and Anonymized Data",
+  "description": "<p>Provides comprehensive methods to measure disclosure risk and data utility for anonymized and synthetic data. Implements attribution-based risk metrics including Correct Attribution Probability (CAP), Targeted CAP (TCAP), Within Equivalence Class Attribution Probability (WEAP), and RAPID (Risk of Attribute Prediction-Induced Disclosure). Also provides distance-based privacy metrics such as Distance to Closest Record (DCR), Nearest Neighbor Distance Ratio (NNDR), and Identical Match Share (IMS). Utility assessment includes propensity score analysis, distribution comparisons, and various statistical tests.</p><p>R package, also on CRAN: https://CRAN.R-project.org/package=riskutility. A seeded health-twin demo on simulated data is rebuilt with one command: <code>Rscript reproduce/run.R</code>.</p>",
+  "creators": [
+    {
+      "name": "Templ, Matthias",
+      "affiliation": "FHNW University of Applied Sciences and Arts Northwestern Switzerland, School of Business",
+      "orcid": "0000-0002-8638-5276"
+    }
+  ],
+  "contributors": [
+    {
+      "name": "Thees, Oscar",
+      "orcid": "0009-0001-9378-4988",
+      "type": "Other"
+    }
+  ],
+  "license": "GPL-3.0-only",
+  "access_right": "open",
+  "keywords": [
+    "statistical disclosure control",
+    "synthetic data",
+    "disclosure risk",
+    "data utility",
+    "privacy",
+    "R"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://CRAN.R-project.org/package=riskutility",
+      "relation": "isIdenticalTo",
+      "resource_type": "software"
+    },
+    {
+      "identifier": "https://github.com/matthias-da/riskutility",
+      "relation": "isSupplementTo",
+      "resource_type": "software"
+    }
+  ]
+}

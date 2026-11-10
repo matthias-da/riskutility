@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: CC0-1.0
+
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata."
+type: software
+title: "riskutility: Disclosure Risk and Data Utility Metrics for Synthetic and Anonymized Data"
+abstract: >-
+  Provides comprehensive methods to measure disclosure risk and data utility
+  for anonymized and synthetic data. Implements attribution-based risk metrics
+  including Correct Attribution Probability (CAP), Targeted CAP (TCAP), Within
+  Equivalence Class Attribution Probability (WEAP), and RAPID (Risk of
+  Attribute Prediction-Induced Disclosure). Also provides distance-based
+  privacy metrics such as Distance to Closest Record (DCR), Nearest Neighbor
+  Distance Ratio (NNDR), and Identical Match Share (IMS). Utility assessment
+  includes propensity score analysis, distribution comparisons, and various
+  statistical tests.
+authors:
+  - given-names: Matthias
+    family-names: Templ
+    email: matthias.templ@gmail.com
+    affiliation: "FHNW University of Applied Sciences and Arts Northwestern Switzerland, School of Business"
+    orcid: "https://orcid.org/0000-0002-8638-5276"
+version: 0.2.0
+date-released: "2026-09-01"
+license: GPL-3.0-only
+repository-code: "https://github.com/matthias-da/riskutility"
+url: "https://CRAN.R-project.org/package=riskutility"
+keywords:
+  - statistical disclosure control
+  - synthetic data
+  - disclosure risk
+  - data utility
+  - privacy
+  - R
