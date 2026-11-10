@@ -285,9 +285,32 @@ inventory and the package vignettes for worked examples.
 Possible future directions include dedicated inferential-disclosure attacks and
 longitudinal-data metrics.
 
+## Reproduce the health-twin demo
+
+`reproduce/` contains a small, seeded demo on simulated data only. It
+simulates a synthetic health population (age, sex, BMI, activity level,
+HbA1c, diabetes diagnosis) and picks one person. Three recipients each
+receive a synthpop release of a sample that contains this person. The
+script then runs `rapid()` on every release, with the diagnosis as the
+sensitive variable, and builds a per-person ledger of that person's
+record-level RAPID result across the releases. One command, run from the
+repository root, restores the pinned dependencies (`reproduce/renv.lock`,
+CRAN only, no paid licence), builds and installs riskutility from the
+checkout, and runs the demo:
+
+```sh
+Rscript reproduce/run.R
+```
+
+It prints the ledger and writes `reproduce/output/ledger.csv`. The committed
+copy of that file is the reference output. The run takes about one minute
+once the packages are in the renv cache.
+
 ## License
 
-GPL-3
+GPL-3.0-only. Licence information follows the REUSE specification: SPDX
+header comments in the files, `REUSE.toml` for files that cannot carry a
+comment, licence texts in `LICENSES/`.
 
 ## Author
 

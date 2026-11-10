@@ -1,0 +1,13 @@
+Type: project
+Description: Pinned dependencies of the riskutility health-twin demo
+    (reproduce/). Read by renv (snapshot.type = "explicit"). riskutility
+    itself is built from this repository by run.R and is not in renv.lock.
+Imports:
+    ggplot2,
+    data.table,
+    MASS,
+    VIM,
+    randomForest,
+    ranger,
+    reshape2,
+    synthpop

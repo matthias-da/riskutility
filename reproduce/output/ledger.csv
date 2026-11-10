@@ -1,0 +1,4 @@
+"release","recipient","n_released","release_rapid","true_diagnosis","predicted","prob_true_class","class_baseline","relative_score","at_risk","at_risk_so_far","max_score_so_far"
+1,"insurer",800,0.693,"yes","no",0.015,0.124,0.123,FALSE,FALSE,0.123
+2,"research_lab",800,0.786,"yes","no",0.329,0.122,2.69,TRUE,TRUE,2.69
+3,"fitness_app",800,0.751,"yes","no",0.113,0.234,0.483,FALSE,TRUE,2.69

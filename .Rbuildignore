@@ -32,3 +32,4 @@
 ^\.paper-id$
 ^LICENSES$
 ^REUSE\.toml$
+^reproduce$
