@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Compare Principal Component Analysis (PCA) between Two Datasets with Separate Loadings
 #'
 #' This function performs Principal Component Analysis (PCA) on two datasets (X and Y) for a specified set of numeric variables.

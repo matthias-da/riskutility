@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Targeted Correct Attribution Probability (TCAP)
 #'
 #' Computes the Targeted Correct Attribution Probability for assessing attribute

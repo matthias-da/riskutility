@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Tests for evaluation statistics (mae, mse, rmse, mape)
 
 test_that("mae returns zero for identical vectors", {

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Compare Dimensionality Reduction Methods (t-SNE, UMAP, MDS-Sammon) for Two Datasets
 #'
 #' This function compares two datasets using dimensionality reduction methods: t-distributed

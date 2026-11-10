@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # compute_baseline (no-perturbation reference) and PRAM expected_risk
 # (perturbation-aware expected risk over the transition distribution).
 

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Tests for ims (Identical Match Share)
 
 test_that("ims returns correct S3 class structure", {

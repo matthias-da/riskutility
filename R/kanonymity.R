@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' k-Anonymity Assessment
 #'
 #' Measures k-anonymity of a dataset based on specified quasi-identifier (key)

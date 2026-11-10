@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Compare Feature Importance between Real and Synthetic Data
 #'
 #' Compares feature importance rankings from models trained on real (X) and synthetic/anonymized (Y) datasets.

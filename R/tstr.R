@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Train on Synthetic, Test on Real (TSTR) Utility Measure
 #'
 #' Evaluates synthetic data utility by comparing the predictive performance of

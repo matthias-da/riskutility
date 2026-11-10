@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Compare Multivariate Distributions using Mahalanobis Distance or Jensen-Shannon Divergence
 #'
 #' This function compares the joint distribution of a set of variables between two datasets (X and Y)

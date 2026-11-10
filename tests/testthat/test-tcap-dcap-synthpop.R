@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Test: TCAP and DCAP comparison between riskutility and synthpop
 #
 # synthpop disclosure() output structure (from allCAPs):

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Disclosive in Synthetic Correct Original (DiSCO)
 #'
 #' Identifies synthetic records that could potentially disclose information about

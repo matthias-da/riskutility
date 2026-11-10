@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' riskutility: Disclosure Risk and Data Utility for Anonymized and Synthetic Data
 #'
 #' Provides a comprehensive toolkit for measuring disclosure risk and data utility

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' RF Proximity Internal Engine
 #'
 #' Trains a supervised RF on combined data and extracts terminal node matrix.

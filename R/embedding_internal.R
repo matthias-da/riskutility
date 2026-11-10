@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Preprocess data for autoencoder embedding
 #'
 #' Min-max scales numeric columns to \eqn{[0, 1]}, builds 1-based category-to-index

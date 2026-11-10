@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Compare Missing Value Patterns Between Original and Synthetic Data
 #'
 #' This function compares missing value patterns in an original dataset (\code{X})

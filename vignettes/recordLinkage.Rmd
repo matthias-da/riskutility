@@ -42,6 +42,11 @@ vignette: >
 bibliography: references.bib
 ---
 
+<!--
+SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+SPDX-License-Identifier: GPL-3.0-only
+-->
+
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(
   collapse = TRUE, comment = "#>",

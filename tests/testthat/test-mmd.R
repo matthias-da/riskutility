@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 test_that("mmd returns correct S3 class with expected fields", {
   set.seed(1)
   X <- data.frame(a = rnorm(100), b = rnorm(100))

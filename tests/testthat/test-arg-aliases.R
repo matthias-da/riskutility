@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Tests for backward-compatible / consistency argument aliases introduced in the
 # Tier-4 API polish:
 #   * compare_distributions_cont(): 'vars' is canonical; 'variables' still accepted.

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Tests for specks (SPECKS - Propensity Score via KS Test)
 
 test_that("specks returns correct S3 class structure", {

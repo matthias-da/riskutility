@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Gower distance between two data frames
 #'
 #' Mean per-observation Gower distance between an original data frame and a

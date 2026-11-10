@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+SPDX-License-Identifier: GPL-3.0-only
+-->
+
 ## Submission
 
 This is a maintenance and feature release of riskutility (version 0.2.0;

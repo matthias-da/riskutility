@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Unit tests for the shared .true_match_risk() back-end (used by all 8 methods,
 # and the new common path for rf/embedding).
 

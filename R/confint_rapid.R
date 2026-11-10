@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Confidence Intervals for RAPID Risk Estimates
 #'
 #' Computes confidence intervals for the RAPID disclosure risk measure

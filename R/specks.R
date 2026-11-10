@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' SPECKS - Propensity Score Comparison via Kolmogorov-Smirnov Test
 #'
 #' Computes the SPECKS (Synthetic data generation; Propensity score matching;

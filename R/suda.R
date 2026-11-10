@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' SUDA - Special Uniques Detection Algorithm
 #'
 #' Implements the Special Uniques Detection Algorithm (SUDA) to identify records

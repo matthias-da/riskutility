@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Tests for RAPID inferential framework:
 #   confint.rapid(), rapid_test(), rapid_threshold_select(), rapid_synthesizer_cv()
 

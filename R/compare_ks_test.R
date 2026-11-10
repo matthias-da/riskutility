@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Compare Distributions using the Kolmogorov-Smirnov Test
 #'
 #' This function performs a non-parametric Kolmogorov-Smirnov (KS) test to compare the cumulative distribution

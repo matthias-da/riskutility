@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Tests for RAPID (Risk of Attribute Prediction-Induced Disclosure)
 
 test_that("rapid() works with numeric target and lm model", {

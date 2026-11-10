@@ -30,3 +30,5 @@
 ^AGENTS\.md$
 ^\.agents$
 ^\.paper-id$
+^LICENSES$
+^REUSE\.toml$

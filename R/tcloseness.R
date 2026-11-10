@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' t-Closeness Assessment
 #'
 #' Measures t-closeness of a dataset, which extends l-diversity by requiring

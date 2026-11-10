@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Contingency Table Fidelity for Categorical Dependence Comparison
 #'
 #' Compares bivariate contingency tables (joint distributions) for all pairs of

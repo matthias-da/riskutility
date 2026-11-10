@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Compare Means and Frequencies between Two Datasets
 #'
 #' This function compares the central tendencies of continuous variables and the frequency

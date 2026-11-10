@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' RAPID: Risk of Attribute Prediction-Induced Disclosure
 #'
 #' Assesses inferential disclosure risk for a sensitive variable in synthetic data

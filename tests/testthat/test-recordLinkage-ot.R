@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # tests/testthat/test-recordLinkage-ot.R
 
 test_that("recordLinkage(matching = 'ot') basic with deterministic", {

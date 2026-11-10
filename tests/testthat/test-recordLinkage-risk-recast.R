@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Regression tests for the RF / embedding risk recast: `risk` is now the
 # probability of identifying the TRUE match (consistent with the other 6
 # methods), and the former nearest-neighbour similarity is kept in

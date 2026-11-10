@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Data-Driven Threshold Selection for RAPID
 #'
 #' Selects the largest threshold at which the observed RAPID score is

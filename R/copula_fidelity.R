@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Copula Fidelity for Dependence Structure Comparison
 #'
 #' Compares the dependence structure between original and synthetic data using

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 test_that("tstr returns correct S3 class with expected fields", {
   skip_if_not_installed("caret")
   set.seed(1)

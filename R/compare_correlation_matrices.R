@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Compare Correlation Matrices between Two Datasets
 #'
 #' This function computes and compares the correlation matrices for a specified set of variables between two

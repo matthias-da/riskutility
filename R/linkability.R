@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Linkability Risk
 #'
 #' Computes the Linkability Risk for synthetic data, the second of three explicit

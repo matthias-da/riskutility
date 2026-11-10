@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: 2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: CC0-1.0
+#
+# Licence annotations (REUSE specification 3.3) for files that cannot carry an
+# SPDX header comment: generated files (roxygen2, knitr purl, renv), DCF/JSON
+# metadata, and data. All other files carry an SPDX header.
+#
+# Deliberately NOT annotated (licence not ours, or not yet decided):
+#   data/data.csv  - third-party survey data, origin and licence undocumented
+#   paper/**       - unpublished JSS manuscript material, including the JSS
+#                    style files jss.cls, jss.bst and jsslogo.jpg
+
+version = 1
+
+[[annotations]]
+path = [
+  "DESCRIPTION",
+  "NAMESPACE",
+  "NEWS.md",
+  "CLAUDE.md",
+  ".Rbuildignore",
+  "riskutility.Rproj",
+  "man/**",
+  "vignettes/riskutility.R",
+  "vignettes/references.bib",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2024-2026 Matthias Templ and riskutility contributors"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+[[annotations]]
+path = [
+  "reproduce/DESCRIPTION",
+  "reproduce/renv.lock",
+  "reproduce/.Rprofile",
+  "reproduce/renv/.gitignore",
+  "reproduce/renv/settings.json",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Matthias Templ and riskutility contributors"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+[[annotations]]
+path = "reproduce/renv/activate.R"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Posit Software, PBC"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["reproduce/output/**", ".zenodo.json"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Matthias Templ and riskutility contributors"
+SPDX-License-Identifier = "CC0-1.0"

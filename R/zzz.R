@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 .onLoad <- function(libname, pkgname) {
   # Suppress notes about global variables used in data.table/ggplot NSE
 }

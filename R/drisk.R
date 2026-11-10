@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Disclosure Risk for Continuous Variables (dRisk / dRiskRMD)
 #'
 #' Computes disclosure risk measures for continuous key variables, based on

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Multivariate Risk-Utility Map (RU-Map)
 #'
 #' Computes multiple disclosure risk and data utility measures for synthetic/anonymized

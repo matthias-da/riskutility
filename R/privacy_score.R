@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Privacy Score
 #'
 #' Computes the privacy score of a user based on the sensitivity of information items and their visibility.

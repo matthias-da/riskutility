@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Test: permutation importance in compare_feature_importance()
 #
 # The permutation backend is implemented internally (.permutation_importance);

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Tests for tcap (Targeted Correct Attribution Probability)
 
 test_that("tcap returns correct S3 class structure", {

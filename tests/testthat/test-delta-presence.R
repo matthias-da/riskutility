@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Tests for delta_presence (delta-Presence Risk Assessment)
 
 # --- Setup: shared test data ---

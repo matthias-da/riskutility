@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Additional Entropy-Based Privacy Measures
 #'
 #' This set of functions implements various entropy-based measures used in privacy and information theory.

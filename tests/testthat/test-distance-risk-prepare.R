@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Tests for .distance_risk_prepare()
 
 test_that(".distance_risk_prepare splits holdout correctly", {

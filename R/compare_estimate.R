@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Comparison of confidence intervals
 #'
 #' Given a sample, how much higher is the change compared to the sampling error.

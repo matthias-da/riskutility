@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Sinkhorn Optimal Transport Solver
 #'
 #' Computes the entropy-regularized optimal transport plan between

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # na_anon (ignore / match / mismatch) is now honored by all methods, not only
 # the deterministic Gower path. Key regression: PRAM 'ignore' must NOT collapse
 # a record with a missing key to 0 risk (the former -Inf -> prob 0 bug).

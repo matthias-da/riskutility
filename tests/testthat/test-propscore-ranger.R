@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # tests/testthat/test-propscore-ranger.R
 test_that("propscore(method = 'ranger') returns correct class", {
   skip_if_not_installed("ranger")

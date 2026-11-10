@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Within Equivalence Class Attribution Probability (WEAP)
 #'
 #' Computes the Within Equivalence Class Attribution Probability for synthetic

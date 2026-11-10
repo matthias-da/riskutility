@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' delta-Presence Risk Assessment
 #'
 #' Computes the delta-presence risk measure for synthetic/released data relative

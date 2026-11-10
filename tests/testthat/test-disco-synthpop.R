@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Test: DiSCO implementation with both disclosure types
 #
 # riskutility provides two disclosure types:

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Skip a test unless the torch C++ backend (libtorch / Lantern) is available.
 #
 # `skip_if_not_installed("torch")` only checks that the *R package* is

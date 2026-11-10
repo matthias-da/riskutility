@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Maximum Mean Discrepancy (MMD) for Multivariate Data
 #'
 #' Computes the Maximum Mean Discrepancy between two datasets using kernel-based

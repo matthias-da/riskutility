@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Density-based Membership Inference Attack (DOMIAS)
 #'
 #' Detects local overfitting in synthetic data by estimating density ratios

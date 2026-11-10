@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Propensity Score Mean Squared Error (pMSE) Utility Measure
 #'
 #' Computes the propensity score mean squared error (pMSE) and related utility

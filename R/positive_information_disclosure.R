@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Positive Information Disclosure (PID)
 #'
 #' Compute the Positive Information Disclosure (PID) metric based on prior and posterior probabilities.

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Plot method for rumap objects
 #'
 #' Provides multiple visualization approaches for multivariate Risk-Utility evaluation

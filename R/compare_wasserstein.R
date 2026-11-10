@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Compare Distributions using the Wasserstein Distance
 #'
 #' This function computes the one-dimensional Wasserstein distance between a numeric variable in two datasets,

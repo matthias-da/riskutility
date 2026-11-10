@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Singling Out Risk
 #'
 #' Computes the Singling Out Risk for synthetic data, one of three explicit

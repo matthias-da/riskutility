@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Tests for ci_proximity (Confidence Interval Proximity)
 
 test_that("ci_proximity returns correct S3 class structure", {

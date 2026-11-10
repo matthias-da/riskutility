@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Chi-Square Utility Measures
 #'
 #' Computes chi-square based utility measures comparing original and synthetic data

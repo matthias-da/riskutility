@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' System Anonymity Level
 #'
 #' Computes the system anonymity level based on the entropy of sender-receiver combinations

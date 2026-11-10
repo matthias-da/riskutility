@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # tests/testthat/test-rf-privacy.R
 test_that("rf_privacy detects memorized data", {
   skip_if_not_installed("ranger")

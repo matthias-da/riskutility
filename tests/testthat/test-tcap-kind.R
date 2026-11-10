@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2024-2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Test: the three TCAP variants ("kinds") and their exact definitions
 #
 # tcap() always computes and returns all three; `kind` only selects the
