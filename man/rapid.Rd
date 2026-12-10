@@ -254,8 +254,12 @@ in \code{X} nor in \code{Y} is refused with an error of class
 target when neither \code{X} nor \code{Y} has one.}
 
 \item{baseline_data}{data frame with the column \code{target_var}, or
-\code{NULL} (default). Only that column is used; missing values are
-dropped. Its values are the reference of the marginal baseline, of the
+\code{NULL} (default). Only that column is used. Its missing values are
+treated as those of \code{X} (\code{na_strategy}, see the section
+"Missing values"; under \code{"median"} the median of
+\code{baseline_data}), so that \code{baseline_data = X} gives the result
+without \code{baseline_data}. Its values are the reference of the marginal
+baseline, of the
 band on the rank or normal scale and of the permutations, for the records
 of \code{X}, the holdout and \code{predict()}. With \code{NULL} the
 reference is the target of the scored records of \code{X}. Use it when

@@ -186,8 +186,12 @@
 #'   \code{"rapid_error_levels"}. This includes a missing value of a categorical
 #'   target when neither \code{X} nor \code{Y} has one.
 #' @param baseline_data data frame with the column \code{target_var}, or
-#'   \code{NULL} (default). Only that column is used; missing values are
-#'   dropped. Its values are the reference of the marginal baseline, of the
+#'   \code{NULL} (default). Only that column is used. Its missing values are
+#'   treated as those of \code{X} (\code{na_strategy}, see the section
+#'   "Missing values"; under \code{"median"} the median of
+#'   \code{baseline_data}), so that \code{baseline_data = X} gives the result
+#'   without \code{baseline_data}. Its values are the reference of the marginal
+#'   baseline, of the
 #'   band on the rank or normal scale and of the permutations, for the records
 #'   of \code{X}, the holdout and \code{predict()}. With \code{NULL} the
 #'   reference is the target of the scored records of \code{X}. Use it when
@@ -998,7 +1002,8 @@ rapid.default <- function(X, Y,
 
   # Reference of baseline, band and permutations (NULL: the target of X)
   baseline_ref <- if (!is.null(baseline_data)) {
-    .rapid_prepare_baseline(baseline_data, prepared$X[[inputs$target_var]], inputs$target_var)
+    .rapid_prepare_baseline(baseline_data, prepared$X[[inputs$target_var]], inputs$target_var,
+                            na_strategy, na_constant_value)
   }
 
   # Fit on the synthetic data, predict the original (and holdout) records
@@ -1104,13 +1109,18 @@ rapid.default <- function(X, Y,
 
 #' Prepare the reference values of baseline_data
 #'
+#' The target of `baseline_data` gets the treatment of missing values of the
+#' target of `X` (`.handle_sensitive_na()`): the level "missing" for a factor,
+#' and for a numeric target removal or imputation by `na_strategy`.
+#'
 #' @param data The `baseline_data` argument.
 #' @param y The prepared target of `X`; a numeric reference must be numeric, a
-#'   categorical one may take only its levels.
-#' @return The values of the target without missing values: a numeric vector,
-#'   or a factor on the levels of `y`.
+#'   categorical one may take only its levels (and the level of missing values).
+#' @param na_strategy,na_constant_value As in `rapid()`.
+#' @return A numeric vector without missing values, or a factor on the levels
+#'   of `y` (plus the level of missing values, if the reference has it).
 #' @noRd
-.rapid_prepare_baseline <- function(data, y, target_var) {
+.rapid_prepare_baseline <- function(data, y, target_var, na_strategy, na_constant_value) {
   if (!is.data.frame(data)) .rapid_abort("'baseline_data' must be a data frame.", "input")
   if (!target_var %in% names(data)) {
     .rapid_abort(c("'baseline_data' has no column '", target_var, "'."), "input")
@@ -1122,18 +1132,26 @@ rapid.default <- function(X, Y,
     .rapid_abort(c("The target '", target_var, "' is ", kind, " in baseline_data but ",
                    fitted_kind, " in X."), "input")
   }
-  v <- v[!is.na(v)]
-  if (length(v) == 0) {
+  if (kind == "categorical") {
+    unknown <- setdiff(unique(as.character(v[!is.na(v)])), levels(y))
+    if (length(unknown) > 0) {
+      .rapid_abort(c("Values of '", target_var, "' in baseline_data that occur neither in X ",
+                     "nor in Y: ", paste0("'", unknown, "'", collapse = ", "), "."), "input")
+    }
+    v <- factor(as.character(v), levels = levels(y))
+  } else {
+    v <- as.numeric(v)
+  }
+  # The treatment of X; the second data set is a placeholder
+  ref <- data.frame(v)
+  names(ref) <- target_var
+  v <- .handle_sensitive_na(ref, ref, target_var, na_strategy, na_constant_value)$original[[
+    target_var]]
+  if (length(v) == 0 || anyNA(v)) {
     .rapid_abort(c("'baseline_data' has no observed values of '", target_var, "'."), "input")
   }
-  if (kind == "numeric") return(as.numeric(v))
-  v <- as.character(v)
-  unknown <- setdiff(unique(v), levels(y))
-  if (length(unknown) > 0) {
-    .rapid_abort(c("Values of '", target_var, "' in baseline_data that occur neither in X ",
-                   "nor in Y: ", paste0("'", unknown, "'", collapse = ", "), "."), "input")
-  }
-  factor(v, levels = levels(y))
+  if (kind == "numeric") return(v)
+  factor(as.character(v), levels = union(levels(y), levels(v)))
 }
 
 #' Prepared original data of a rapid object

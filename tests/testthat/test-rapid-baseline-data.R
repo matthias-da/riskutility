@@ -22,6 +22,9 @@ test_that("holdout, update() and predict() use the same reference", {
   expect_equal(r$holdout$records$b, full$records$b[201:300])
   expect_equal(update(r, num_tau = 0.2)$records$b, r$records$b)
   expect_equal(predict(r, d[201:300, ])$b, full$records$b[201:300])
+  refit <- update(r, num_scale = "identity")
+  expect_equal(refit$baseline_ref, r$baseline_ref)
+  expect_equal(refit$records$b, full$records$b[1:200])
 })
 
 test_that("baseline_data works for a categorical target and is checked", {
@@ -38,8 +41,9 @@ test_that("baseline_data works for a categorical target and is checked", {
   expect_error(rapid(d[1:100, ], s, qi, "y", baseline_data = bad), class = "rapid_error_input")
   na <- d
   na$y[1:10] <- NA
-  expect_equal(length(rapid(d[1:100, ], s, qi, "y", baseline_data = na, seed = 1)$baseline_ref),
-               290)
+  ref <- rapid(d[1:100, ], s, qi, "y", baseline_data = na, seed = 1)$baseline_ref
+  expect_equal(length(ref), 300)
+  expect_equal(sum(ref == "missing"), 10)
 })
 
 test_that("summary() reports the band in units of the baseline_data reference", {
@@ -81,4 +85,29 @@ test_that("missing values of baseline_data are dropped for a numeric target", {
   expect_error(rapid(d[1:100, ], s, qi, "y", model_type = "lm",
                      baseline_data = data.frame(y = c("a", "b"))),
                class = "rapid_error_input")
+})
+
+test_that("baseline_data = X gives the default result under every na_strategy", {
+  quiet <- function(expr) suppressWarnings(expr, classes = "rapid_warning_missing_target")
+  qi <- c("x1", "x2")
+  num <- sim_numeric(300, seed = 1)
+  s_num <- noisy_copy(num, seed = 2)
+  num$y[c(3, 50, 120, 200, 260)] <- NA
+  cat <- sim_categorical(300, seed = 1)
+  s_cat <- cat[sample(nrow(cat)), ]
+  cat$y[seq(5, 300, by = 15)] <- NA
+  cases <- list(list(X = num, Y = s_num, model_type = "lm"),
+                list(X = cat, Y = s_cat, model_type = "rf"))
+  for (case in cases) {
+    for (strategy in c("drop", "constant", "median")) {
+      own <- quiet(rapid(case$X, case$Y, qi, "y", model_type = case$model_type,
+                         na_strategy = strategy, seed = 1))
+      ref <- quiet(rapid(case$X, case$Y, qi, "y", model_type = case$model_type,
+                         na_strategy = strategy, baseline_data = case$X, seed = 1))
+      expect_equal(ref$records, own$records)
+      expect_equal(ref$rapid, own$rapid)
+      expect_equal(ref$chance, own$chance)
+      expect_false(anyNA(ref$baseline_ref))
+    }
+  }
 })
