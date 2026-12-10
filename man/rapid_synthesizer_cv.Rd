@@ -18,6 +18,8 @@ rapid_synthesizer_cv(
   target_var,
   k = 5,
   stratified = TRUE,
+  paired = FALSE,
+  repeats = 1,
   seed = NULL,
   verbose = FALSE,
   ...,
@@ -63,9 +65,25 @@ records against a release made from the other records.}
 \item{stratified}{Logical. Use stratified folds for a categorical
 target (default \code{TRUE})?}
 
+\item{paired}{Logical (default \code{FALSE}). If \code{TRUE}, the attacker
+of each fold scores the training records and the left-out records, and the
+result holds the per-record shares and the participation effect, see the
+section "Inference and participation effect". \code{holdout},
+\code{baseline_data} and \code{store_predictions} cannot be passed in
+\code{...} then. For a numeric target under \code{na_strategy = "drop"}
+(the default of \code{rapid()}) the records with a missing target are
+removed before the folds are drawn, with a warning.}
+
+\item{repeats}{Number of repetitions of the cross-validation, a whole number
+of at least 1 (default 1). Each repetition draws new folds. With
+\code{repeats > 1} the table \code{folds} has the column
+\code{repetition}, and the statistics run over the folds of all
+repetitions.}
+
 \item{seed}{Optional random seed. There is no default. With a seed, the
-folds are drawn from it and the synthesizer of fold \eqn{i} receives
-\code{seed + i} when it has a \code{seed} argument (or \code{...}).
+folds are drawn from it and the synthesizer of fold \eqn{i} of repetition
+\eqn{r} receives \code{seed + (r - 1) * k + i} (\code{seed + i} with one
+repetition) when it has a \code{seed} argument (or \code{...}).
 A synthesizer without one draws from the random stream the seed started.
 The attacker of each fold and its permutations draw from that stream as
 well. \code{rapid()} is called without a seed of its own, and \code{seed}
@@ -101,7 +119,10 @@ An object of class \code{"rapid_cv"} with components:
 \code{n} (records of the test split), \code{rapid},
 \code{chance}, \code{excess}, the model metrics and the
 \code{threshold} of the fold (it differs between folds under
-\code{threshold_rule = "permutation"}).}
+\code{threshold_rule = "permutation"}). With \code{repeats > 1} it
+starts with the column \code{repetition}. Under \code{paired = TRUE}
+the values belong to the left-out records (the holdout of the fold),
+and the column \code{rapid_in} holds RAPID on the training records.}
 \item{fits}{List of the \code{rapid} objects of the folds.}
 \item{cv_summary}{List with \code{mean}, \code{sd}, \code{se},
 \code{median}, \code{min}, \code{max}, \code{ci_lower},
@@ -109,7 +130,9 @@ An object of class \code{"rapid_cv"} with components:
 \code{mean_chance} and \code{mean_excess} (\code{NA} with
 \code{n_perm = 0}), the mean of each model metric (for example
 \code{mean_mae}) and, for a categorical target, \code{sd_accuracy}.}
-\item{rapid, chance, excess}{Means over the folds.}
+\item{rapid, chance, excess}{Means over the folds. Under \code{paired =
+    TRUE} these are the values of the left-out records, so \code{rapid}
+equals \code{rapid_out} up to the fold sizes.}
 \item{rule}{The scoring rule, taken from the first fold. Under a
 permutation threshold the print adds the range of the fold thresholds.}
 \item{method, threshold, model_type, attacker}{Method and threshold of
@@ -119,9 +142,31 @@ first fold.}
 \code{stratified}, \code{is_categorical}, \code{n_original},
 \code{target_var}, \code{key_vars}.}
 }
+Under \code{paired = TRUE} the object has in addition:
+\describe{
+\item{records}{Data frame with one row per record: \code{id} (the row of
+\code{X}), \code{n_in}, \code{n_out} (the number of fits that scored it
+inside and outside the training data), \code{flag_in}, \code{flag_out}
+(the share of those fits that flagged it), \code{score_in},
+\code{score_out} (its mean score, \code{NA} unless the rule is a gain
+rule), \code{d_flag = flag_in - flag_out} and \code{d_score = score_in -
+    score_out}.}
+\item{rapid_in, rapid_out}{\code{mean(flag_in)} and \code{mean(flag_out)}.}
+\item{release_specific}{\code{rapid_in - rapid_out}, the participation
+effect on the flags.}
+\item{release_specific_score}{\code{mean(d_score)}, the participation
+effect on the scores (\code{NA} unless the rule is a gain rule).}
+\item{repeats}{Data frame with one row per repetition: \code{repetition},
+\code{rapid_in}, \code{rapid_out}, \code{release_specific}.}
+\item{flag_sums}{List with one \code{k x k} matrix per repetition. Entry
+\code{[g, j]} is the number of flagged records of fold \code{g} in the
+fit of fold \code{j}. The diagonal holds the fits in which the fold was
+left out.}
+}
 The interval \code{ci_lower}, \code{ci_upper} is the t interval
-\eqn{\bar R \pm t_{0.975, k-1} s / \sqrt{k}}{mean +/- qt(0.975, k - 1) s /
-sqrt(k)} of the mean of the \eqn{k} fold values, where \eqn{s} is their
+\eqn{\bar R \pm t_{0.975, m-1} s / \sqrt{m}}{mean +/- qt(0.975, m - 1) s /
+sqrt(m)} of the mean of the \eqn{m = k \cdot repeats}{m = k * repeats} fold
+values, where \eqn{s} is their
 standard deviation. It is a rough guide. The folds share the original data,
 so the fold values are not independent, and the interval can be too narrow.
 It is not truncated and can leave the range from 0 to 1.
@@ -147,8 +192,39 @@ measure whether the method reproduces its training records. A synthesizer
 that returns its training data unchanged gets a cross-validated excess near
 zero when the target does not depend on the quasi-identifiers (see the
 second example). To assess a release, call \code{rapid()} on the release
-itself, with a holdout where one exists.
+itself, with a holdout where one exists. With \code{paired = TRUE} the
+attacker of each fold scores the training records as well, and the
+difference of the two shares measures the participation effect (see the
+section "Inference and participation effect").
 }
+\section{Inference and participation effect}{
+
+Under \code{paired = TRUE} every fold is one call of \code{rapid()} on the
+training records with the left-out fold as \code{holdout} and all original
+records as \code{baseline_data}. One attacker thus scores the records that
+were used for its release and records that were not. Over the folds each
+record is scored \code{repeats} times outside and \code{repeats * (k - 1)}
+times inside the training data. \code{rapid_out}, the share flagged outside,
+is the inference: the release conveys what holds in the population and hits
+persons who were not in the data alike. \code{release_specific}, the share
+flagged inside minus the share flagged outside, is the participation effect:
+what the release gives away about the records it was made from. Three cases
+show how to read the two numbers.
+\describe{
+\item{A synthesizer that draws an independent sample}{The release does not
+depend on the training records. Inside and outside are scored alike, and
+\code{release_specific} is about 0, whatever \code{rapid_out} is.}
+\item{A synthesizer that copies its training records}{The attacker finds
+the training records in the release, \code{release_specific} is large.}
+\item{A copy when the target does not depend on the
+quasi-identifiers}{There is nothing to infer: \code{rapid_out} (and
+\code{rapid}) is about 0, while \code{release_specific} stays large.
+The unpaired cross-validation sees only the first number.}
+}
+The folds share the original data and the repetitions share the records, so
+no interval is given for these values.
+}
+
 \examples{
 set.seed(1)
 df <- data.frame(age = sample(20:80, 150, replace = TRUE),
