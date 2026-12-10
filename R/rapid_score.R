@@ -69,9 +69,10 @@
 # scale and the normal-score scale with a width
 .rapid_band_scales <- c("value", "rank", "normal")
 
+# Same message as .rapid_choice() gives for the argument num_band_scale of rapid()
 .rapid_unknown_scale <- function(scale) {
-  .rapid_abort(c("Unknown band scale '", format(scale), "'. Use one of: ",
-                 paste(.rapid_band_scales, collapse = ", "), "."), "input")
+  .rapid_abort(c("'num_band_scale' must be one of: ",
+                 paste0("\"", .rapid_band_scales, "\"", collapse = ", "), "."), "input")
 }
 
 #' Default width of a band on the rank or normal-score scale

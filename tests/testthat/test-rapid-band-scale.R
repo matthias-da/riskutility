@@ -150,3 +150,14 @@ test_that("widths and scales out of range are errors", {
   expect_error(run(num_band_scale = "normal", num_band_width = 0), class = "rapid_error_tolerance")
   expect_error(run(num_band_scale = "rank", num_eval_method = "point"), class = "rapid_error_input")
 })
+
+test_that("rapid() and the internals reject an unknown scale with the same message", {
+  d <- sim_numeric(120, seed = 1)
+  s <- noisy_copy(d, seed = 2)
+  e_rapid <- tryCatch(rapid(d, s, c("x1", "x2"), "y", model_type = "lm",
+                            num_band_scale = "log", seed = 1), error = function(e) e)
+  e_rule <- tryCatch(.rapid_rule("band", scale = "log"), error = function(e) e)
+  expect_s3_class(e_rapid, "rapid_error_input")
+  expect_s3_class(e_rule, "rapid_error_input")
+  expect_identical(conditionMessage(e_rule), conditionMessage(e_rapid))
+})
