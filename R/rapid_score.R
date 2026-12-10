@@ -65,6 +65,58 @@
   )
 }
 
+#' Default width of a band on the rank or normal-score scale
+#'
+#' Rank: 0.05, so a band holds about 10 % of the original values. Normal:
+#' `sqrt(2) * qnorm(0.55)`, which gives a mean baseline of about 10 %.
+#' @noRd
+.rapid_default_width <- function(scale) {
+  switch(scale,
+    rank = 0.05,
+    normal = sqrt(2) * stats::qnorm(0.55),
+    .rapid_abort(c("Unknown band scale '", scale, "'. Use \"rank\" or \"normal\"."),
+                 "input"))
+}
+
+#' Band bounds on the rank or normal-score scale
+#'
+#' Positions come from the mid-distribution function of the original values
+#' (`ref_y`). On the rank scale the band is the position plus or minus `width`;
+#' on the normal scale it is the normal score plus or minus `width`, mapped
+#' back to a position. The band is the open interval between the nearest
+#' original values whose position is at least `width` away, so the bounds are
+#' original values (or infinite) and follow monotone transformations exactly.
+#' A tied value is always inside its band. A value outside the original range
+#' gets a one-sided band.
+#' @param y Values for which bounds are computed.
+#' @param ref_y Original values that define the positions.
+#' @param scale `"rank"` or `"normal"`.
+#' @param width Half width on the chosen scale.
+#' @return Data frame with columns `lo` and `hi`, one row per element of `y`.
+#' @noRd
+.rapid_band_bounds_scale <- function(y, ref_y, scale, width) {
+  d <- sort(unique(ref_y))                      # distinct original values
+  n <- length(ref_y)
+  s <- sort(ref_y)
+  below <- findInterval(d, s, left.open = TRUE)  # number of ref < d
+  upto <- findInterval(d, s)                     # number of ref <= d
+  u_d <- (below + upto) / (2 * n)               # mid position of each distinct value
+  u <- (findInterval(y, s, left.open = TRUE) + findInterval(y, s)) / (2 * n)
+  p <- switch(scale,
+    rank = list(lo = u - width, hi = u + width),
+    normal = {
+      z <- stats::qnorm(pmin(pmax(u, 1 / (2 * n)), 1 - 1 / (2 * n)))
+      list(lo = stats::pnorm(z - width), hi = stats::pnorm(z + width))
+    },
+    .rapid_abort(c("Unknown band scale '", scale, "'. Use \"value\", \"rank\" or ",
+                   "\"normal\"."), "input"))
+  tol <- 1e-9                                    # a value at distance `width` is outside
+  i_lo <- findInterval(p$lo + tol, u_d)                          # last d with u_d <= p_lo
+  i_hi <- findInterval(p$hi - tol, u_d, left.open = TRUE) + 1L   # first d with u_d >= p_hi
+  data.frame(lo = ifelse(i_lo < 1L, -Inf, d[pmax(i_lo, 1L)]),
+             hi = ifelse(i_hi > length(d), Inf, d[pmin(i_hi, length(d))]))
+}
+
 #' Marginal baseline of a numeric target
 #'
 #' Share of the reference values strictly inside each band, counted on the
