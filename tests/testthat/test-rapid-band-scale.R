@@ -161,3 +161,68 @@ test_that("rapid() and the internals reject an unknown scale with the same messa
   expect_s3_class(e_rule, "rapid_error_input")
   expect_identical(conditionMessage(e_rule), conditionMessage(e_rapid))
 })
+
+
+# summary() and the companions under a band scale
+
+test_that("summary reports the band in original units", {
+  d <- sim_numeric(300, seed = 1)
+  s <- noisy_copy(d, seed = 2)
+  r <- rapid(d, s, c("x1", "x2"), "y", model_type = "lm", num_band_scale = "normal", seed = 1)
+  bw <- summary(r)$band_width
+  expect_identical(bw$position, c("P10", "P50", "P90"))
+  expect_equal(bw$value, unname(quantile(d$y, c(0.1, 0.5, 0.9), type = 1)))
+  expect_true(all(bw$lo < bw$value & bw$value < bw$hi))
+  expect_output(print(summary(r)), "P50")
+})
+
+test_that("summary reports the band of the value scale and none for a point rule", {
+  d <- sim_numeric(200, seed = 1)
+  s <- noisy_copy(d, seed = 2)
+  r <- rapid(d, s, c("x1", "x2"), "y", model_type = "lm", seed = 1)
+  bw <- summary(r)$band_width
+  expect_identical(bw$position, c("P10", "P50", "P90"))
+  expect_true(all(bw$lo < bw$value & bw$value < bw$hi))
+  rp <- rapid(d, s, c("x1", "x2"), "y", model_type = "lm", num_eval_method = "point", seed = 1)
+  expect_null(summary(rp)$band_width)
+})
+
+test_that("companions keep the band scale", {
+  d <- sim_numeric(200, seed = 1)
+  s <- noisy_copy(d, seed = 2)
+  r <- rapid(d, s, c("x1", "x2"), "y", model_type = "lm", num_band_scale = "rank", seed = 1)
+  u <- update(r, num_tau = 0.2)
+  expect_identical(u$rule$scale, "rank")
+  expect_equal(u$records$b, r$records$b)
+  u2 <- update(r, num_band_width = 0.1)
+  expect_gt(mean(u2$records$b), mean(r$records$b))
+  expect_s3_class(rapid_test(r, n_permutations = 19, seed = 1), "rapid_test")
+  expect_s3_class(rapid_threshold_select(r, seed = 1), "rapid_threshold")
+  st <- rapid_suite(d, s, c("x1", "x2"), "y", model_type = c("lm", "cart"),
+                    num_band_scale = "rank", seed = 1)
+  expect_s3_class(st, "rapid_suite")
+})
+
+test_that("update refits when the band scale changes", {
+  d <- sim_numeric(200, seed = 1)
+  s <- noisy_copy(d, seed = 2)
+  r <- rapid(d, s, c("x1", "x2"), "y", model_type = "lm", num_band_scale = "rank", seed = 1)
+  u <- update(r, num_band_scale = "normal")
+  f <- rapid(d, s, c("x1", "x2"), "y", model_type = "lm", num_band_scale = "normal", seed = 1)
+  expect_identical(u$rule$scale, "normal")
+  expect_equal(u$rapid, f$rapid)
+  expect_equal(u$records$b, f$records$b)
+})
+
+test_that("a threshold fit keeps a rank or normal band in its call", {
+  d <- sim_numeric(200, seed = 1)
+  s <- noisy_copy(d, sd = 0.3, seed = 2)
+  for (sc in c("rank", "normal")) {
+    r <- rapid(d, s, c("x1", "x2"), "y", model_type = "lm", num_band_scale = sc, seed = 1)
+    t <- rapid_threshold_select(r, n_permutations = 19, seed = 1)
+    expect_false(is.na(t$threshold_star), info = sc)
+    expect_identical(t$observed_rapid$rule$scale, sc)
+    again <- eval(t$observed_rapid$call)
+    expect_equal(again$rapid, t$observed_rapid$rapid, info = sc)
+  }
+})

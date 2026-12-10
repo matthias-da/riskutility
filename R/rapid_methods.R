@@ -171,7 +171,11 @@
 #'   \item{\code{summary()}}{An object of class \code{"summary.rapid"}, a list
 #'     with the one-row data frame \code{table} (\code{target}, \code{model},
 #'     \code{rule}, \code{threshold}, \code{n}, \code{rapid}, \code{lower},
-#'     \code{upper}, \code{chance}, \code{excess}), \code{rare_share},
+#'     \code{upper}, \code{chance}, \code{excess}), \code{band_width} (under a
+#'     band rule: a data frame with the band of the 10th, 50th and 90th
+#'     percentile of the original target in original units, columns
+#'     \code{position}, \code{value}, \code{lo}, \code{hi}; otherwise
+#'     \code{NULL}), \code{rare_share},
 #'     \code{n_rare}, \code{rare_hit_rate}, \code{rare_rate}, \code{level}, and
 #'     \code{n_at_risk}, \code{pct_at_risk}, \code{n_perm}, \code{method},
 #'     \code{attacker}, \code{model_metrics}, \code{is_categorical},
@@ -411,6 +415,7 @@ summary.rapid <- function(object, common_share = 0.7, level = 0.95, ...) {
   }
 
   structure(list(
+    band_width = .rapid_band_positions(object),
     table = data.frame(
       target = object$target_var, model = object$model_type,
       rule = format(object$rule), threshold = object$threshold, n = object$n_total,
@@ -433,6 +438,22 @@ summary.rapid <- function(object, common_share = 0.7, level = 0.95, ...) {
   ), class = "summary.rapid")
 }
 
+# The band of the 10th, 50th and 90th percentile of the original target in original
+# units; NULL unless the rule is a band
+.rapid_band_positions <- function(object) {
+  rule <- object$rule
+  if (object$is_categorical || !inherits(rule, "rapid_rule_band")) return(NULL)
+  ref_y <- .rapid_data(object)[[object$target_var]]
+  value <- unname(stats::quantile(ref_y, c(0.1, 0.5, 0.9), type = 1, na.rm = TRUE))
+  band <- if (!is.null(rule$scale) && rule$scale != "value") {
+    .rapid_band_bounds_scale(value, ref_y, rule$scale, rule$width)
+  } else {
+    .rapid_band_bounds(value, rule$metric, rule$epsilon, rule$delta)
+  }
+  data.frame(position = c("P10", "P50", "P90"), value = value, lo = band$lo, hi = band$hi,
+             stringsAsFactors = FALSE)
+}
+
 #' @rdname rapid-methods
 #' @export
 format.summary.rapid <- function(x, digits = 4, ...) {
@@ -453,6 +474,12 @@ format.summary.rapid <- function(x, digits = 4, ...) {
     paste0("  Rule: ", tab$rule),
     paste0("  Key variables: ", paste(x$key_vars, collapse = ", ")),
     paste0("  Target variable: ", tab$target),
+    if (!is.null(x$band_width)) {
+      bw <- x$band_width
+      c("Band in original units:",
+        paste0("  ", bw$position, ": ", format(bw$value, digits = 4), "  band ",
+               format(bw$lo, digits = 4), " to ", format(bw$hi, digits = 4)))
+    },
     "Risk assessment:",
     paste0("  RAPID: ", f(tab$rapid), " [", f(tab$lower), ", ", f(tab$upper), "] (",
            format(100 * x$level), "% Wilson interval)"),
