@@ -333,7 +333,8 @@ Other rapid:
 \code{\link{rapid_suite}()},
 \code{\link{rapid_synthesizer_cv}()},
 \code{\link{rapid_test}()},
-\code{\link{rapid_threshold_select}()}
+\code{\link{rapid_threshold_select}()},
+\code{\link{rapid_width_curve}()}
 }
 \author{
 Oscar Thees, Matthias Templ

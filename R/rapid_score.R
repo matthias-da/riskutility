@@ -262,14 +262,7 @@
                score_label = spec$score_label)
   if (spec$numeric && scale != "value") {
     if (is.null(width)) width <- .rapid_default_width(scale)
-    max_width <- if (scale == "rank") 0.5 else Inf
-    if (!is.numeric(width) || length(width) != 1 || !is.finite(width) || width <= 0 ||
-        width > max_width) {
-      .rapid_abort(c("'num_band_width' must be a single number above 0",
-                     if (scale == "rank") " and at most 0.5" else "",
-                     " for num_band_scale = \"", scale, "\", not ", format(width), "."),
-                   "tolerance")
-    }
+    .rapid_check_width(scale, width)
     rule["scale"] <- list(scale)
     rule["width"] <- list(width)
   } else if (spec$numeric) {
@@ -292,6 +285,20 @@
     }
   }
   structure(rule, class = c(paste0("rapid_rule_", method), "rapid_rule"))
+}
+
+#' Check the width of a band on the rank or normal-score scale
+#' @noRd
+.rapid_check_width <- function(scale, width) {
+  max_width <- if (scale == "rank") 0.5 else Inf
+  if (!is.numeric(width) || length(width) != 1 || !is.finite(width) || width <= 0 ||
+      width > max_width) {
+    .rapid_abort(c("'num_band_width' must be a single number above 0",
+                   if (scale == "rank") " and at most 0.5" else "",
+                   " for num_band_scale = \"", scale, "\", not ", format(width), "."),
+                 "tolerance")
+  }
+  invisible(width)
 }
 
 #' Build the rule from the flat arguments of `rapid()`
@@ -329,6 +336,49 @@
   rule$threshold <- value
   if (rule$direction == "below") rule$epsilon <- value
   rule
+}
+
+#' Replace the width of a band rule
+#'
+#' The width is the half width on the rank or normal-score scale and the
+#' tolerance (`epsilon`, in the units of the metric) on the value scale.
+#' @param rule A band rule.
+#' @param width A single positive number.
+#' @noRd
+.rule_set_width <- function(rule, width) {
+  .rule_check_band(rule)
+  if (rule$scale != "value") {
+    .rapid_check_width(rule$scale, width)
+    rule$width <- width
+  } else {
+    if (!is.numeric(width) || length(width) != 1 || !is.finite(width) || width <= 0) {
+      .rapid_abort("The tolerance of a numeric rule must be a single positive number.",
+                   "tolerance")
+    }
+    rule$epsilon <- width
+  }
+  rule
+}
+
+#' Default grid of band widths for a band rule
+#' @return A numeric vector, or `NULL` where the rule has no default grid
+#'   (the absolute metric on the value scale: its tolerance is in the units of
+#'   the target).
+#' @noRd
+.rule_width_grid <- function(rule) {
+  .rule_check_band(rule)
+  switch(rule$scale,
+    normal = seq(0.05, 0.6, by = 0.05),
+    rank = seq(0.01, 0.15, by = 0.01),
+    value = if (rule$metric != "absolute") seq(0.02, 0.3, by = 0.02),
+    .rapid_unknown_scale(rule$scale))
+}
+
+.rule_check_band <- function(rule) {
+  if (!inherits(rule, "rapid_rule_band")) {
+    .rapid_abort("Only the band rule of a numeric target has a band width.", "input")
+  }
+  invisible(rule)
 }
 
 # A threshold or tolerance in a printed rule: four significant digits, so that
