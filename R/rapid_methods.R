@@ -511,7 +511,9 @@ update.rapid <- function(object, ..., evaluate = TRUE) {
     else if (name %in% names(defaults)) eval(defaults[[name]])
   }
   # Under num_scale = "auto" a learner with a working scale chose it by the error metric
-  metric_drives_fit <- "num_error_metric" %in% names(extras) && !object$is_categorical &&
+  # (a band on the rank or normal-score scale has no metric: the fit takes the symmetric one)
+  metric_drives_fit <- any(c("num_error_metric", "num_band_scale") %in% names(extras)) &&
+    !object$is_categorical &&
     !is.null(object$attack) && "num_scale" %in% object$attack$learner$options &&
     identical(.rapid_choice(value("num_scale"), c("auto", "identity", "log"), "num_scale"),
               "auto")
@@ -527,6 +529,7 @@ update.rapid <- function(object, ..., evaluate = TRUE) {
     num_epsilon = value("num_epsilon"),
     num_epsilon_type = if ("num_epsilon_type" %in% names(call)) value("num_epsilon_type"),
     num_delta = value("num_delta"), num_tau = value("num_tau"),
+    num_band_scale = value("num_band_scale"), num_band_width = value("num_band_width"),
     cat_eval_method = value("cat_eval_method"), cat_tau = value("cat_tau"),
     n_perm = value("n_perm"), threshold_rule = value("threshold_rule"),
     perm_level = value("perm_level")

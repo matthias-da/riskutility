@@ -72,3 +72,81 @@ test_that("a constant target gives an unbounded band and gain 0 (Review Focus 3)
 test_that("an unknown scale is an input error", {
   expect_error(.rapid_band_bounds_scale(1, 1:10, "log", 0.1), class = "rapid_error_input")
 })
+
+# Oscar Thees' case 1 (matthias_cases_band_types.R): ideal attacker, income and age
+oscar_case <- function(rho, skip = 0) {
+  gen <- function(n, rho) {
+    x1 <- rnorm(n); x2 <- rnorm(n)
+    s <- rho * (x1 + x2) / sqrt(2) + sqrt(1 - rho^2) * rnorm(n)
+    data.frame(x1, x2, y = exp(10 + 0.8 * s))
+  }
+  set.seed(1)
+  for (k in seq_len(skip)) gen(1000, 0)   # his script draws four data sets before o90
+  o <- gen(1000, rho)
+  p <- (1:100 - 0.5) / 100
+  mu <- 10 + 0.8 * rho * (o$x1 + o$x2) / sqrt(2)
+  D <- exp(outer(mu, 0.8 * sqrt(1 - rho^2) * qnorm(p), "+"))
+  age <- function(v) 50 + 10 * (log(v) - 10) / 0.8
+  list(inc = list(y = o$y, D = D), age = list(y = age(o$y), D = age(D)))
+}
+band_rapid <- function(case, scale) {
+  rule <- .rapid_rule("band", 0.3, scale = scale)
+  pred <- list(point = rowMeans(case$D), dist = .pdist_grid(case$D))
+  mean(.rule_score(rule, pred, case$y, case$y)$r > 0.3)
+}
+
+test_that("income and age give the same RAPID under rank and normal bands", {
+  for (rho_skip in list(c(0.9, 4), c(0.96, 0))) {
+    case <- oscar_case(rho_skip[1], rho_skip[2])
+    for (scale in c("rank", "normal")) {
+      expect_identical(band_rapid(case$inc, scale), band_rapid(case$age, scale))
+    }
+  }
+})
+
+test_that("values of Oscar's report are reproduced", {
+  # Report of 2026-12-07, table "Nachgerechnet mit deinem Code (Fall 1)": normal 4 % and 54 %,
+  # rank 20 % and 46 % at rho = 0.9 and 0.96. The algorithm of Task 1 gives 4.9, 55.6, 20.6 and
+  # 47.3 % (checked on 2026-12-10). The tolerances allow for his convention of the empirical
+  # distribution function, which is not published.
+  expect_lt(abs(band_rapid(oscar_case(0.9, 4)$inc, "normal") - 0.04), 0.03)
+  expect_lt(abs(band_rapid(oscar_case(0.96)$inc, "normal") - 0.54), 0.04)
+  expect_lt(abs(band_rapid(oscar_case(0.9, 4)$inc, "rank") - 0.20), 0.03)
+  expect_lt(abs(band_rapid(oscar_case(0.96)$inc, "rank") - 0.46), 0.04)
+})
+
+test_that("rapid() takes the band scale and its width", {
+  d <- sim_numeric(200, seed = 1)
+  s <- noisy_copy(d, seed = 2)
+  r <- rapid(d, s, c("x1", "x2"), "y", model_type = "lm", num_band_scale = "normal", seed = 1)
+  expect_s3_class(r, "rapid")
+  expect_identical(r$rule$scale, "normal")
+  expect_equal(r$rule$width, sqrt(2) * qnorm(0.55))
+  expect_true(all(c("band_lo", "band_hi", "g", "b", "r") %in% names(r$records)))
+  expect_lt(abs(mean(r$records$b) - 0.10), 0.02)
+  r2 <- rapid(d, s, c("x1", "x2"), "y", model_type = "lm", num_band_scale = "rank",
+              num_band_width = 0.1, seed = 1)
+  expect_equal(r2$rule$width, 0.1)
+  expect_match(format(r2$rule), "percentile", fixed = TRUE)
+})
+
+test_that("a tolerance given with a rank or normal band warns (Review Focus 4)", {
+  d <- sim_numeric(120, seed = 1)
+  s <- noisy_copy(d, seed = 2)
+  expect_warning(
+    rapid(d, s, c("x1", "x2"), "y", model_type = "lm", num_band_scale = "normal",
+          num_epsilon = 0.1, seed = 1),
+    "num_band_width", class = "rapid_warning_ignored_argument")
+  expect_warning(
+    rapid(d, s, c("x1", "x2"), "y", model_type = "lm", num_band_width = 0.1, seed = 1),
+    class = "rapid_warning_ignored_argument")           # width given, scale is "value"
+})
+
+test_that("widths and scales out of range are errors", {
+  d <- sim_numeric(120, seed = 1)
+  s <- noisy_copy(d, seed = 2)
+  run <- function(...) rapid(d, s, c("x1", "x2"), "y", model_type = "lm", seed = 1, ...)
+  expect_error(run(num_band_scale = "rank", num_band_width = 0.6), class = "rapid_error_tolerance")
+  expect_error(run(num_band_scale = "normal", num_band_width = 0), class = "rapid_error_tolerance")
+  expect_error(run(num_band_scale = "rank", num_eval_method = "point"), class = "rapid_error_input")
+})

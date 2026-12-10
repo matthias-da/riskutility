@@ -65,17 +65,27 @@
   )
 }
 
+# Scales of the tolerance band: the value scale with an error metric, the rank
+# scale and the normal-score scale with a width
+.rapid_band_scales <- c("value", "rank", "normal")
+
+.rapid_unknown_scale <- function(scale) {
+  .rapid_abort(c("Unknown band scale '", format(scale), "'. Use one of: ",
+                 paste(.rapid_band_scales, collapse = ", "), "."), "input")
+}
+
 #' Default width of a band on the rank or normal-score scale
 #'
 #' Rank: 0.05, so a band holds about 10 % of the original values. Normal:
-#' `sqrt(2) * qnorm(0.55)`, which gives a mean baseline of about 10 %.
+#' `sqrt(2) * qnorm(0.55)`, which gives a mean baseline of about 10 %. The
+#' value scale has no width (`NULL`): its band is set by the error metric.
 #' @noRd
 .rapid_default_width <- function(scale) {
   switch(scale,
+    value = NULL,
     rank = 0.05,
     normal = sqrt(2) * stats::qnorm(0.55),
-    .rapid_abort(c("Unknown band scale '", scale, "'. Use \"rank\" or \"normal\"."),
-                 "input"))
+    .rapid_unknown_scale(scale))
 }
 
 #' Band bounds on the rank or normal-score scale
@@ -108,8 +118,7 @@
       z <- stats::qnorm(pmin(pmax(u, 1 / (2 * n)), 1 - 1 / (2 * n)))
       list(lo = stats::pnorm(z - width), hi = stats::pnorm(z + width))
     },
-    .rapid_abort(c("Unknown band scale '", scale, "'. Use \"value\", \"rank\" or ",
-                   "\"normal\"."), "input"))
+    .rapid_unknown_scale(scale))
   tol <- 1e-9                                    # a value at distance `width` is outside
   i_lo <- findInterval(p$lo + tol, u_d)                          # last d with u_d <= p_lo
   i_hi <- findInterval(p$hi - tol, u_d, left.open = TRUE) + 1L   # first d with u_d >= p_hi
@@ -208,16 +217,29 @@
 #'   `"NCE"`.
 #' @param threshold Flag threshold. For `"point"` it is the tolerance.
 #' @param metric,epsilon,delta Error metric, tolerance and smoothing constant
-#'   (numeric rules only).
+#'   (numeric rules on the value scale only).
+#' @param scale Scale of the tolerance band: `"value"`, `"rank"` or `"normal"`.
+#'   Only the band rule takes a scale other than `"value"`.
+#' @param width Half width of the band on the rank or normal-score scale.
+#'   `NULL` takes `.rapid_default_width(scale)`.
 #' @return A list of class `c("rapid_rule_<method>", "rapid_rule")`. The
 #'   constructor sets `score_var` (the record column that is compared with the
 #'   threshold), `direction` (`"above"` or `"below"`) and `gain` (is the score a
-#'   normalised gain over a marginal baseline).
+#'   normalised gain over a marginal baseline). A numeric rule also carries
+#'   `scale` and `width`; under a scale other than `"value"` the fields
+#'   `metric`, `epsilon` and `delta` are `NULL`.
 #' @noRd
 .rapid_rule <- function(method, threshold = NULL, metric = NULL, epsilon = NULL,
-                        delta = NULL) {
+                        delta = NULL, scale = "value", width = NULL) {
   spec <- .rapid_rule_spec(method)
   if (is.null(threshold)) threshold <- spec$default
+  if (!is.character(scale) || length(scale) != 1 || !scale %in% .rapid_band_scales) {
+    .rapid_unknown_scale(scale)
+  }
+  if (scale != "value" && method != "band") {
+    .rapid_abort(c("num_band_scale = \"", scale, "\" needs the band rule of a numeric ",
+                   "target; the rule \"", method, "\" has no band on that scale."), "input")
+  }
 
   # Where the score is the error itself (point rule), the threshold is the
   # tolerance: a given tolerance takes the place of the threshold.
@@ -234,10 +256,23 @@
                    if (threshold >= 1) spec$above_one), "input")
   }
   rule <- list(method = method, threshold = threshold,
-               metric = NULL, epsilon = NULL, delta = NULL,
+               metric = NULL, epsilon = NULL, delta = NULL, scale = NULL, width = NULL,
                score_var = spec$score_var, direction = spec$direction, gain = spec$gain,
                score_label = spec$score_label)
-  if (spec$numeric) {
+  if (spec$numeric && scale != "value") {
+    if (is.null(width)) width <- .rapid_default_width(scale)
+    max_width <- if (scale == "rank") 0.5 else Inf
+    if (!is.numeric(width) || length(width) != 1 || !is.finite(width) || width <= 0 ||
+        width > max_width) {
+      .rapid_abort(c("'num_band_width' must be a single number above 0",
+                     if (scale == "rank") " and at most 0.5" else "",
+                     " for num_band_scale = \"", scale, "\", not ", format(width), "."),
+                   "tolerance")
+    }
+    rule["scale"] <- list(scale)
+    rule["width"] <- list(width)
+  } else if (spec$numeric) {
+    rule["scale"] <- list("value")
     if (is.null(metric) || !metric %in% .rapid_metrics) {
       .rapid_abort(c("A numeric rule needs an error metric: ",
                      paste(.rapid_metrics, collapse = ", "), "."), "input")
@@ -262,12 +297,17 @@
 #'
 #' @param is_categorical Type of the target.
 #' @param num,cat Lists of the numeric (`method, metric, epsilon, epsilon_type,
-#'   delta, tau`) and categorical (`method, tau`) arguments.
+#'   delta, tau, band_scale, band_width`) and categorical (`method, tau`)
+#'   arguments.
 #' @noRd
 .rapid_make_rule <- function(is_categorical, num, cat) {
   if (is_categorical) {
     tau <- if (is.null(cat$tau)) .rapid_default_tau(cat$method) else cat$tau
     return(.rapid_rule(cat$method, tau))
+  }
+  if (!identical(num$band_scale, "value")) {
+    # A band on the rank or normal-score scale has a width, not a tolerance
+    return(.rapid_rule(num$method, num$tau, scale = num$band_scale, width = num$band_width))
   }
   tol <- .rapid_resolve_tolerance(num$metric, num$epsilon, num$epsilon_type)
   .rapid_rule(num$method, num$tau, tol$metric, tol$epsilon, num$delta)
@@ -295,6 +335,12 @@
 .rule_number <- function(v) format(v, digits = 4)
 
 .rule_tolerance_label <- function(rule) {
+  if (identical(rule$scale, "rank")) {
+    return(paste("\u00b1", .rule_number(100 * rule$width), "percentiles"))
+  }
+  if (identical(rule$scale, "normal")) {
+    return(paste("\u00b1", .rule_number(rule$width), "SD of the normal scores"))
+  }
   tol <- if (rule$metric == "absolute") {
     .rule_number(rule$epsilon)
   } else {
@@ -386,7 +432,11 @@ format.rapid_rule_NCE <- function(x, ...) {
 #' @noRd
 .rule_score.rapid_rule_band <- function(rule, pred, y, ref_y) {
   .rule_check_numeric(pred, y, need_dist = TRUE)
-  band <- .rapid_band_bounds(y, rule$metric, rule$epsilon, rule$delta)
+  band <- if (!is.null(rule$scale) && rule$scale != "value") {
+    .rapid_band_bounds_scale(y, ref_y, rule$scale, rule$width)
+  } else {
+    .rapid_band_bounds(y, rule$metric, rule$epsilon, rule$delta)
+  }
   g <- .pdist_mass(pred$dist, band$lo, band$hi)
   b <- .rapid_baseline_num(band$lo, band$hi, ref_y)
   data.frame(predicted_value = as.numeric(pred$point), band_lo = band$lo,

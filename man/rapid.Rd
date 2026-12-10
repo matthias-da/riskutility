@@ -21,6 +21,8 @@ rapid(X, ...)
   num_epsilon = NULL,
   num_delta = 0.01,
   num_tau = 0.3,
+  num_band_scale = c("value", "rank", "normal"),
+  num_band_width = NULL,
   num_dist = c("auto", "grid", "exact"),
   num_scale = c("auto", "identity", "log"),
   n_quantiles = 100,
@@ -149,6 +151,27 @@ and certainty. Allowed values are 0 or more and less than 1, and any other
 value is an error of class \code{"rapid_error_input"}. The point rule
 ignores \code{num_tau}, with a warning when it is given, because there the
 tolerance is the threshold.}
+
+\item{num_band_scale}{character, scale on which the tolerance band of a
+numeric target is set: \code{"value"} (default, the band of
+\code{num_error_metric} and \code{num_epsilon}), \code{"rank"} (positions
+among the original values) or \code{"normal"} (normal scores of these
+positions). Band rule only: the point rule with another scale is an error
+of class \code{"rapid_error_input"}. Under \code{"rank"} and
+\code{"normal"} the arguments \code{num_error_metric}, \code{num_epsilon},
+\code{num_epsilon_type} and \code{num_delta} are ignored, with a warning of
+class \code{"rapid_warning_ignored_argument"} when they are given. See the
+section "The measure".}
+
+\item{num_band_width}{numeric, half width of the band under
+\code{num_band_scale = "rank"} or \code{"normal"}. The default \code{NULL}
+takes 0.05 on the rank scale (5 percentiles to each side, so a band holds
+about 10 percent of the original values) and \eqn{\sqrt{2}\,
+  \Phi^{-1}(0.55) \approx 0.178}{sqrt(2) * qnorm(0.55), about 0.178} on the
+normal scale (a mean baseline of about 10 percent). Allowed are values
+above 0, on the rank scale at most 0.5. Any other value is an error of
+class \code{"rapid_error_tolerance"}. Ignored under \code{num_band_scale =
+  "value"}, with a warning when it is given.}
 
 \item{num_dist}{character, how the predictive distribution of a numeric
 target is represented under the band rule: \code{"auto"} (default, exact
@@ -486,6 +509,19 @@ income of 50000 has the band from about 45200 to 55300. The band depends only
 on the true value and the tolerance, so \eqn{b_i} is the same for every
 attacker. Near the center of the distribution \eqn{b_i} is large, and a close
 guess there earns little gain.
+
+The band can also be set on another scale (\code{num_band_scale}). The value
+scale above asks whether the attacker comes within the tolerance of the
+true value. The rank scale asks whether the attacker places the record
+within \eqn{\pm}{+/-} 5 percentiles of its position among the original
+values (\code{num_band_width = 0.05}). The normal scale maps these positions
+to normal scores and asks whether the attacker comes within \eqn{\pm h}{+/-
+h} standard deviations after this normalisation (\eqn{h}{h} =
+\code{num_band_width}). The bounds of such a band are original values, taken
+from the positions of \eqn{y_i}{y_i} among the original values. Rank and
+normal bands therefore give the same RAPID for a target and for any strictly
+increasing transformation of it, such as income and log income, and the
+band depends on the original data, not on the true value alone.
 
 \strong{Numeric target, point rule} (\code{num_eval_method = "point"}). A
 record is at risk when the error of the point prediction is below the
