@@ -13,7 +13,7 @@
 
 # Arguments that travel through `...` but belong to a learner, not to its
 # backend function. A learner lists those it understands in `options`.
-.rapid_learner_options <- "prune"
+.rapid_learner_options <- c("prune", "tune_node_size")
 
 #' Attacker model
 #'
@@ -24,7 +24,7 @@
 #' @return A list of class `c("rapid_learner_<name>", "rapid_learner")` with
 #'   `name`, `args`, `requires` (packages), `targets` (supported target types),
 #'   `dists` (supported `num_dist` values), `options` (learner arguments it
-#'   understands: `"num_scale"`, `"prune"`), `unseen_levels` (can it predict
+#'   understands: `"num_scale"`, `"prune"`, `"tune_node_size"`), `unseen_levels` (can it predict
 #'   a record with a factor level that the training data never contained) and
 #'   `note` (a line the print of a `rapid` object adds, or `NULL`).
 #' @noRd
@@ -38,7 +38,7 @@
   both <- c("numeric", "categorical")
   spec <- switch(if (is.character(model_type) && length(model_type) == 1) model_type else "",
     rf = list(requires = "ranger", targets = both, dists = c("auto", "grid", "exact"),
-              options = character(0), unseen_levels = TRUE),
+              options = "tune_node_size", unseen_levels = TRUE),
     lm = list(requires = character(0), targets = "numeric",
               dists = c("auto", "grid", "exact"), options = "num_scale",
               unseen_levels = FALSE),
@@ -57,6 +57,7 @@
   )
   learner <- c(list(name = model_type, args = as.list(user_args)), spec)
   if ("prune" %in% spec$options) learner$prune <- TRUE
+  if ("tune_node_size" %in% spec$options) learner$tune_node_size <- FALSE
   learner <- structure(learner,
                        class = c(paste0("rapid_learner_", model_type), "rapid_learner"))
   .learner_take_options(learner)
@@ -265,8 +266,37 @@
                    importance = "impurity")
   # The grid of a numeric target comes from a quantile regression forest
   if (!is.factor(y) && num_dist %in% c("auto", "grid")) defaults$quantreg <- TRUE
-  fit <- .learner_call(quote(ranger::ranger), utils::modifyList(defaults, learner$args))
+  args <- utils::modifyList(defaults, learner$args)
+  tuned <- isTRUE(learner$tune_node_size)
+  if (tuned) {
+    if (!is.null(learner$args$min.node.size)) {
+      .rapid_abort(c("tune_node_size = TRUE chooses min.node.size itself. Drop ",
+                     "min.node.size or set tune_node_size = FALSE."), "input")
+    }
+    fit <- .ranger_tune_node_size(args, environment())
+  } else {
+    fit <- .learner_call(quote(ranger::ranger), args)
+  }
+  attr(fit, "rapid_tuned") <- tuned
   .learner_tag(fit, y)
+}
+
+# Candidate node sizes of `tune_node_size`
+.ranger_node_sizes <- c(1, 3, 5, 10, 20)
+
+# Fits one forest per candidate node size and keeps the one with the smallest
+# out-of-bag error on the training data; the larger node size wins a tie. Every
+# candidate starts from the same seed, drawn from the current random stream (or
+# the `seed` the user gave to ranger), so that the candidates differ in the node
+# size only. The package does not set a seed itself.
+.ranger_tune_node_size <- function(args, env) {
+  if (is.null(args$seed)) args$seed <- sample.int(.Machine$integer.max, 1)
+  best <- NULL
+  for (m in rev(.ranger_node_sizes)) {
+    cand <- .learner_call(quote(ranger::ranger), c(args, list(min.node.size = m)), env)
+    if (is.null(best) || cand$prediction.error < best$prediction.error) best <- cand
+  }
+  best
 }
 
 #' @exportS3Method .learner_predict rapid_learner_rf
@@ -299,7 +329,8 @@
 #' @exportS3Method .learner_describe rapid_learner_rf
 #' @noRd
 .learner_describe.rapid_learner_rf <- function(learner, fit) {
-  paste0("rf: ", fit$num.trees, " trees, min.node.size ", fit$min.node.size)
+  paste0("rf: ", fit$num.trees, " trees, min.node.size ", fit$min.node.size,
+         if (isTRUE(attr(fit, "rapid_tuned"))) " (chosen out of bag)")
 }
 
 # ---- Linear model ----------------------------------------------------------------------

@@ -56,7 +56,10 @@ defaults and go to \code{ranger::ranger()} (rf, lookup),
 they are booster parameters of \code{xgboost::xgb.train()} such as
 \code{max_depth} and \code{eta}, and \code{nrounds}. Examples:
 \code{num.trees = 1000}, \code{min.node.size = 1}, \code{cp = 0.01}. For
-cart, \code{prune = FALSE} keeps the tree as grown. The old argument names
+cart, \code{prune = FALSE} keeps the tree as grown. For rf,
+\code{tune_node_size = TRUE} chooses \code{min.node.size} out of
+\code{1, 3, 5, 10, 20} by the out-of-bag error on the synthetic data
+(default \code{FALSE}; not together with \code{min.node.size}). The old argument names
 \code{original_data}, \code{synthetic_data}, \code{quasi_identifiers} and
 \code{sensitive_attribute} are accepted as aliases of the first four
 arguments. A name within a typing error of an argument of \code{rapid()}
@@ -336,7 +339,9 @@ independent, as \code{confint()} does, its standard error is
 \code{summary()} work on the records of \code{X} and do not use the
 holdout.}
 \item{\code{attacker}}{One line with the settings that drive the result,
-for example \code{"rf: 500 trees, min.node.size 5"}, \code{"cart: 12
+for example \code{"rf: 500 trees, min.node.size 5"} (with
+\code{tune_node_size = TRUE}: \code{"rf: 500 trees, min.node.size 20
+    (chosen out of bag)"}), \code{"cart: 12
     leaves, pruned by cross-validation"} or \code{"lm: log scale (chosen
     automatically)"}.}
 \item{\code{note}}{A line the print adds for the lookup attacker, otherwise
@@ -672,6 +677,14 @@ cross-validation draws random numbers, so the size of the tree depends on
 example data the tree had 25 to 31 leaves over the seeds 1 to 10, with a
 RAPID between 0.740 and 0.757. The argument \code{prune} is ignored by the
 other attackers, with a warning.
+
+With \code{tune_node_size = TRUE} the forest is fitted once for each node
+size of \code{1, 3, 5, 10, 20} and the fit with the smallest out-of-bag
+error on the synthetic data is kept (the larger node size wins a tie). This is
+what an attacker can do with the data he has. All candidates start from one
+seed drawn from the random stream, so \code{set.seed()} or \code{seed} keeps
+the result reproducible. The argument is ignored by the other attackers, with
+a warning.
 
 The linear model works on the scale set by \code{num_scale}. Under
 \code{"auto"} it takes the log scale when three conditions hold: the error

@@ -625,3 +625,38 @@ test_that("a release without observed target values is a classed error for lm", 
                   rapid_error_model = function(e) e)
   expect_match(conditionMessage(err), "no observed target value", fixed = TRUE)
 })
+
+test_that("the forest chooses a large node size when the target has no structure", {
+  set.seed(1)
+  d <- data.frame(x1 = rnorm(300), x2 = rnorm(300), y = 75 + 10 * rnorm(300))
+  qi <- c("x1", "x2")
+  fixed <- rapid(d, d, qi, "y", model_type = "rf", seed = 1)       # release = original
+  tuned <- rapid(d, d, qi, "y", model_type = "rf", tune_node_size = TRUE, seed = 1)
+  expect_match(tuned$attacker, "min.node.size 20 (chosen out of bag)", fixed = TRUE)
+  expect_lt(tuned$rapid, fixed$rapid)
+})
+
+test_that("tune_node_size is checked", {
+  d <- sim_numeric(120, seed = 1)
+  s <- noisy_copy(d, seed = 2)
+  qi <- c("x1", "x2")
+  expect_error(rapid(d, s, qi, "y", tune_node_size = TRUE, min.node.size = 3),
+               class = "rapid_error_input")
+  expect_error(rapid(d, s, qi, "y", tune_node_size = "yes"), class = "rapid_error_input")
+  expect_warning(rapid(d, s, qi, "y", model_type = "lm", tune_node_size = TRUE, seed = 1),
+                 class = "rapid_warning_ignored_argument")
+})
+
+test_that("tune_node_size works for a categorical target, is reproducible and not for lookup", {
+  set.seed(2)
+  d <- data.frame(x1 = rnorm(200), x2 = rnorm(200),
+                  g = factor(sample(c("a", "b", "c"), 200, replace = TRUE)))
+  qi <- c("x1", "x2")
+  r1 <- rapid(d, d, qi, "g", model_type = "rf", tune_node_size = TRUE, seed = 3)
+  r2 <- rapid(d, d, qi, "g", model_type = "rf", tune_node_size = TRUE, seed = 3)
+  expect_match(r1$attacker, "(chosen out of bag)", fixed = TRUE)
+  expect_identical(r1$attacker, r2$attacker)
+  expect_equal(r1$rapid, r2$rapid)
+  expect_warning(rapid(d, d, qi, "g", model_type = "lookup", tune_node_size = TRUE, seed = 1),
+                 class = "rapid_warning_ignored_argument")
+})
