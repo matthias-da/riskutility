@@ -175,8 +175,8 @@
 #'     band rule: a data frame with the band of the 10th, 50th and 90th
 #'     percentile of the original target in original units, columns
 #'     \code{position}, \code{value}, \code{lo}, \code{hi}; otherwise
-#'     \code{NULL}), \code{rare_share},
-#'     \code{n_rare}, \code{rare_hit_rate}, \code{rare_rate}, \code{level}, and
+#'     \code{NULL}), \code{rare_share}, \code{n_rare}, \code{rare_hit_rate},
+#'     \code{rare_rate}, \code{level}, and
 #'     \code{n_at_risk}, \code{pct_at_risk}, \code{n_perm}, \code{method},
 #'     \code{attacker}, \code{model_metrics}, \code{is_categorical},
 #'     \code{key_vars} of the object.}
@@ -445,11 +445,7 @@ summary.rapid <- function(object, common_share = 0.7, level = 0.95, ...) {
   if (object$is_categorical || !inherits(rule, "rapid_rule_band")) return(NULL)
   ref_y <- .rapid_data(object)[[object$target_var]]
   value <- unname(stats::quantile(ref_y, c(0.1, 0.5, 0.9), type = 1, na.rm = TRUE))
-  band <- if (!is.null(rule$scale) && rule$scale != "value") {
-    .rapid_band_bounds_scale(value, ref_y, rule$scale, rule$width)
-  } else {
-    .rapid_band_bounds(value, rule$metric, rule$epsilon, rule$delta)
-  }
+  band <- .rule_band(rule, value, ref_y)
   data.frame(position = c("P10", "P50", "P90"), value = value, lo = band$lo, hi = band$hi,
              stringsAsFactors = FALSE)
 }

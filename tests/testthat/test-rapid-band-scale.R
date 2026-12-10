@@ -174,6 +174,7 @@ test_that("summary reports the band in original units", {
   expect_equal(bw$value, unname(quantile(d$y, c(0.1, 0.5, 0.9), type = 1)))
   expect_true(all(bw$lo < bw$value & bw$value < bw$hi))
   expect_output(print(summary(r)), "P50")
+  expect_output(print(summary(r)), "band .* to")
 })
 
 test_that("summary reports the band of the value scale and none for a point rule", {

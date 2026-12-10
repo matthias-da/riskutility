@@ -429,15 +429,28 @@ format.rapid_rule_NCE <- function(x, ...) {
   invisible(TRUE)
 }
 
-#' @exportS3Method .rule_score rapid_rule_band
+#' Band bounds of a band rule
+#'
+#' The one place that chooses between the value band and a band on the rank or
+#' normal-score scale.
+#' @param rule A band rule.
+#' @param y Values for which bounds are computed.
+#' @param ref_y Original target values.
+#' @return Data frame with columns `lo` and `hi`, one row per element of `y`.
 #' @noRd
-.rule_score.rapid_rule_band <- function(rule, pred, y, ref_y) {
-  .rule_check_numeric(pred, y, need_dist = TRUE)
-  band <- if (!is.null(rule$scale) && rule$scale != "value") {
+.rule_band <- function(rule, y, ref_y) {
+  if (!is.null(rule$scale) && rule$scale != "value") {
     .rapid_band_bounds_scale(y, ref_y, rule$scale, rule$width)
   } else {
     .rapid_band_bounds(y, rule$metric, rule$epsilon, rule$delta)
   }
+}
+
+#' @exportS3Method .rule_score rapid_rule_band
+#' @noRd
+.rule_score.rapid_rule_band <- function(rule, pred, y, ref_y) {
+  .rule_check_numeric(pred, y, need_dist = TRUE)
+  band <- .rule_band(rule, y, ref_y)
   g <- .pdist_mass(pred$dist, band$lo, band$hi)
   b <- .rapid_baseline_num(band$lo, band$hi, ref_y)
   data.frame(predicted_value = as.numeric(pred$point), band_lo = band$lo,
