@@ -176,10 +176,10 @@
 #'     percentile of the original target in original units, columns
 #'     \code{position}, \code{value}, \code{lo}, \code{hi}; otherwise
 #'     \code{NULL}), \code{rare_share}, \code{n_rare}, \code{rare_hit_rate},
-#'     \code{rare_rate}, \code{level}, and
-#'     \code{n_at_risk}, \code{pct_at_risk}, \code{n_perm}, \code{method},
-#'     \code{attacker}, \code{model_metrics}, \code{is_categorical},
-#'     \code{key_vars} of the object.}
+#'     \code{rare_rate}, \code{level}, and \code{n_at_risk},
+#'     \code{pct_at_risk}, \code{n_perm}, \code{method}, \code{attacker},
+#'     \code{model_metrics}, \code{is_categorical}, \code{key_vars} of the
+#'     object.}
 #'   \item{\code{as.data.frame()}}{For a \code{rapid} object the record table,
 #'     for a summary its one-row \code{table}.}
 #'   \item{\code{nobs()}}{The number of scored records.}
@@ -287,6 +287,9 @@ format.rapid <- function(x, digits = 3, ...) {
     paste0("Rule: ", format(x$rule)),
     paste0("RAPID = ", formatC(x$rapid, digits = digits, format = "f"), ": ", x$n_at_risk,
            " of ", x$n_total, " records at risk"),
+    if (!is.null(x$baseline_ref)) {
+      paste0("Baseline reference: ", length(x$baseline_ref), " values of baseline_data")
+    },
     chance, indistinct, holdout, x$note,
     "Next: summary(), plot(), confint(), rapid_test()"
   )
@@ -449,7 +452,7 @@ summary.rapid <- function(object, common_share = 0.7, level = 0.95, ...) {
 # units; NULL unless the rule is a band
 .rapid_band_positions <- function(object) {
   rule <- object$rule
-  if (object$is_categorical || !inherits(rule, "rapid_rule_band")) return(NULL)
+  if (object$is_categorical || !.rule_is_band(rule)) return(NULL)
   ref_y <- .rapid_reference(object)
   value <- unname(stats::quantile(ref_y, c(0.1, 0.5, 0.9), type = 1, na.rm = TRUE))
   band <- .rule_band(rule, value, ref_y)

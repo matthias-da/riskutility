@@ -104,6 +104,28 @@ test_that("income and age give the same RAPID under rank and normal bands", {
   }
 })
 
+test_that("rapid() gives a target and its log the same baselines (I2)", {
+  d <- sim_numeric(150, seed = 1)
+  s <- noisy_copy(d, seed = 2)
+  dl <- d
+  sl <- s
+  dl$y <- log(d$y)
+  sl$y <- log(s$y)
+  for (scale in c("rank", "normal")) {
+    for (model in c("lm", "rf")) {
+      r <- rapid(d, s, c("x1", "x2"), "y", model_type = model, num_band_scale = scale,
+                 n_perm = 0, seed = 1)
+      rl <- rapid(dl, sl, c("x1", "x2"), "y", model_type = model, num_band_scale = scale,
+                  n_perm = 0, seed = 1)
+      expect_equal(r$baseline, rl$baseline)
+      lo <- r$records$band_lo
+      finite <- is.finite(lo)
+      expect_equal(log(lo[finite]), rl$records$band_lo[finite])
+      expect_identical(is.finite(rl$records$band_lo), finite)
+    }
+  }
+})
+
 test_that("values of Oscar's report are reproduced", {
   # Report of 2026-12-07, table "Nachgerechnet mit deinem Code (Fall 1)": normal 4 % and 54 %,
   # rank 20 % and 46 % at rho = 0.9 and 0.96. The algorithm of Task 1 gives 4.9, 55.6, 20.6 and

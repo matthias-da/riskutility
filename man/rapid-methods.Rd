@@ -102,10 +102,10 @@ band rule: a data frame with the band of the 10th, 50th and 90th
 percentile of the original target in original units, columns
 \code{position}, \code{value}, \code{lo}, \code{hi}; otherwise
 \code{NULL}), \code{rare_share}, \code{n_rare}, \code{rare_hit_rate},
-\code{rare_rate}, \code{level}, and
-\code{n_at_risk}, \code{pct_at_risk}, \code{n_perm}, \code{method},
-\code{attacker}, \code{model_metrics}, \code{is_categorical},
-\code{key_vars} of the object.}
+\code{rare_rate}, \code{level}, and \code{n_at_risk},
+\code{pct_at_risk}, \code{n_perm}, \code{method}, \code{attacker},
+\code{model_metrics}, \code{is_categorical}, \code{key_vars} of the
+object.}
 \item{\code{as.data.frame()}}{For a \code{rapid} object the record table,
 for a summary its one-row \code{table}.}
 \item{\code{nobs()}}{The number of scored records.}

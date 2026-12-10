@@ -25,8 +25,8 @@ it. The section "Changes in 0.3.0" of `?rapid` lists these calls too.
   distribution. A 0.2.0 call with `cat_tau = 1` therefore needs its rule named:
   `rapid(X, Y, kv, tv, cat_tau = 1, cat_eval_method = "RCS_conditional")`.
 * The tolerance `num_epsilon` of the relative error metrics is a proportion (default 0.1, that
-  is 10 %), as in the RAPID paper. `num_epsilon = 10` is now `num_epsilon = 0.1`. A relative tolerance
-  of 1 or more is still read as percent, with a warning.
+  is 10 %), as in the RAPID paper. `num_epsilon = 10` is now `num_epsilon = 0.1`. A relative
+  tolerance of 1 or more is still read as percent, with a warning.
 * `rapid_threshold_select()` under the point rule takes its grid `epsilon_range` as proportions
   (default `seq(0.01, 0.5, by = 0.02)`) and recommends the smallest significant tolerance, the
   strictest one. 0.2.0 recommended the largest, the least strict. The 0.2.0 choice is
@@ -167,10 +167,10 @@ it. The section "Changes in 0.3.0" of `?rapid` lists these calls too.
 * New function `rapid_qi_contribution()` measures the risk contribution of each quasi-identifier
   (`key_vars`) under a declared attack scenario. Each quasi-identifier (or a named group of
   substitutes, via `groups`) is removed from the attacker's knowledge, the attacker model is
-  refitted, and the drop in RAPID is reported. Each scenario also reports its chance level, from `n_permutations`
-  permutations of the true values (default 99) with the refitted attacker held fixed, and the
-  drop in the excess over it. Comes with `print()`, `summary()`, `as.data.frame()` and a
-  `plot()` dot plot.
+  refitted, and the drop in RAPID is reported. Each scenario also reports its chance level, from
+  `n_permutations` permutations of the true values (default 99) with the refitted attacker held
+  fixed, and the drop in the excess over it. Comes with `print()`, `summary()`, `as.data.frame()`
+  and a `plot()` dot plot.
 
 * `num_band_scale` (`"value"`, `"rank"`, `"normal"`) sets the scale on which the tolerance band of
   a numeric target has the same width everywhere, and `num_band_width` its half width (defaults
@@ -186,7 +186,7 @@ it. The section "Changes in 0.3.0" of `?rapid` lists these calls too.
 * `rapid_synthesizer_cv(paired = TRUE, repeats = )` repeats the cross-validation and scores the
   training records of each fold as well. The result gives `rapid_in` and `rapid_out` and the
   participation effect `release_specific` with its standard error, interval, a Wald p-value and
-  a permutation p-value, the Anonymeter form `release_specific_normalized`, the table `repeats`
+  a permutation p-value, the Anonymeter form `release_specific_normalized`, the table `repetitions`
   and the per-record table `records`. `as.data.frame()` takes `what = c("folds", "records")`.
 * `rapid(..., tune_node_size = TRUE)` lets a forest choose `min.node.size` out of 1, 3, 5, 10 and
   20 by the out-of-bag error on the synthetic data. The attacker line then ends with
@@ -236,6 +236,10 @@ Faults of 0.2.0 unless stated otherwise.
   function in its call, so that `print(x$model)` printed the data. The call now names them.
 * The references of `?rapid` cited the R-U map paper. They now cite the RAPID paper and
   Meinshausen (2006).
+* The stratified folds of `rapid_synthesizer_cv()` left out the records with a missing categorical
+  target, and a class of one record filled a fold with other records twice. Every record now
+  enters one fold, a missing value as the level "missing". This changes the values of a
+  cross-validation on a categorical target with missing values or with a class of one record.
 
 # riskutility 0.2.0
 

@@ -51,16 +51,17 @@
 #' errors, and the Wald p-value is one-sided for \code{release_specific > 0}.
 #' The records of a fold share the synthetic data and the attacker, and the
 #' repetitions share the records, so the interval and the Wald p-value are a
-#' rough guide, as the fold interval is. The permutation test assumes that
+#' rough guide, as the fold interval is, in particular when few records are
+#' flagged. The permutation test assumes that
 #' under the null it does not matter in which fit a fold was held out. It
 #' permutes, in every repetition, which fit counts as the one that held a fold
 #' out, so it keeps the records of a fold together. With one repetition its
 #' smallest p-value is \code{1 / factorial(k)}. It enumerates all
 #' permutations when \code{factorial(k)^repeats} is at most 10000, and else
 #' draws 9999 random ones from the current random-number state, so with
-#' \code{seed = NULL} the p-value varies between calls. \code{release_specific_normalized}
-#' is \code{(rapid_in - rapid_out) / (1 - rapid_out)}, the form of the risk of
-#' Anonymeter (Giomi et al. 2023).
+#' \code{seed = NULL} the p-value varies between calls.
+#' \code{release_specific_normalized} is \code{(rapid_in - rapid_out) / (1 -
+#' rapid_out)}, the form of the risk of Anonymeter (Giomi et al. 2023).
 #'
 #' With \code{repeats > 1} and \code{paired = FALSE} the fold interval uses
 #' \code{k * repeats} fold values that reuse the same records. Repetitions make
@@ -90,7 +91,10 @@
 #'   \code{baseline_data} and \code{store_predictions} cannot be passed in
 #'   \code{...} then. For a numeric target under \code{na_strategy = "drop"}
 #'   (the default of \code{rapid()}) the records with a missing target are
-#'   removed before the folds are drawn, with a warning.
+#'   removed before the folds are drawn, with a warning. A categorical target
+#'   becomes a factor on the values of all records before the folds are drawn,
+#'   and a missing value becomes the level \code{"missing"}, with one warning.
+#'   The synthesizer and every fit receive these prepared records.
 #' @param repeats Number of repetitions of the cross-validation, a whole number
 #'   of at least 1 (default 1). Each repetition draws new folds. With
 #'   \code{repeats > 1}, or under \code{paired = TRUE}, the table \code{folds}
@@ -126,9 +130,10 @@
 #'     \code{chance}, \code{excess}, the model metrics and the
 #'     \code{threshold} of the fold (it differs between folds under
 #'     \code{threshold_rule = "permutation"}). With \code{repeats > 1}
-#'     or \code{paired = TRUE} it starts with the column \code{repetition}. Under \code{paired = TRUE}
-#'     the values belong to the left-out records (the holdout of the fold),
-#'     and the column \code{rapid_in} holds RAPID on the training records.}
+#'     or \code{paired = TRUE} it starts with the column \code{repetition}.
+#'     Under \code{paired = TRUE} the values belong to the left-out records
+#'     (the holdout of the fold), and the column \code{rapid_in} holds RAPID
+#'     on the training records.}
 #'   \item{fits}{List of the \code{rapid} objects of the folds.}
 #'   \item{cv_summary}{List with \code{mean}, \code{sd}, \code{se},
 #'     \code{median}, \code{min}, \code{max}, \code{ci_lower},
@@ -143,7 +148,8 @@
 #'     permutation threshold the print adds the range of the fold thresholds.}
 #'   \item{method, threshold, model_type, attacker}{Method and threshold of
 #'     the rule, the attacker model and its settings line, all taken from the
-#'     first fold.}
+#'     first fold. When the attacker line differs between folds (a tuned node
+#'     size, the size of a pruned tree), the print says so.}
 #'   \item{settings}{List of the settings: \code{k}, \code{cv_type},
 #'     \code{stratified}, \code{is_categorical}, \code{n_original},
 #'     \code{target_var}, \code{key_vars}, \code{paired}, \code{repeats}.}
@@ -173,7 +179,7 @@
 #'     \code{rapid_out} is 1.}
 #'   \item{release_specific_score}{\code{mean(d_score)}, the participation
 #'     effect on the scores (\code{NA} unless the rule is a gain rule).}
-#'   \item{repeats}{Data frame with one row per repetition: \code{repetition},
+#'   \item{repetitions}{Data frame with one row per repetition: \code{repetition},
 #'     \code{rapid_in}, \code{rapid_out}, \code{release_specific}.}
 #'   \item{flag_sums}{List with one \code{k x k} matrix per repetition. Entry
 #'     \code{[g, j]} is the number of flagged records of fold \code{g} in the
@@ -191,7 +197,8 @@
 #' invisibly. \code{summary()} returns an object of class
 #' \code{"summary.rapid_cv"} with the statistics over the folds and the fold
 #' table. \code{plot()} draws RAPID and the chance level by fold with the mean
-#' and its interval and returns the ggplot object, invisibly.
+#' and its interval, in one panel per repetition when there are several, and
+#' returns the ggplot object, invisibly.
 #' \code{as.data.frame()} returns \code{folds}, or with \code{what =
 #' "records"} the per-record table of a paired result (an error for an unpaired
 #' one).
@@ -335,8 +342,13 @@ rapid_synthesizer_cv <- function(X,
 
   data <- if (length(rows) < nrow(X)) X[rows, , drop = FALSE] else X
   n <- nrow(data)
+  is_categorical <- with(list(y = data[[target_var]]),
+                         is.factor(y) || is.character(y) || is.logical(y))
+  # Under paired = TRUE a categorical target is prepared once on all records, so
+  # that every fit knows every class, also one that lies only in its left-out fold
+  if (paired && is_categorical) data <- .rapid_cv_prepare_categorical(data, target_var)
+  baseline <- if (paired && is_categorical) data else X
   target_vec <- data[[target_var]]
-  is_categorical <- is.factor(target_vec) || is.character(target_vec) || is.logical(target_vec)
 
   if (verbose) {
     msg <- sprintf("  RAPID Synthesizer CV (%d folds", k)
@@ -391,13 +403,13 @@ rapid_synthesizer_cv <- function(X,
         # One attacker scores the training records and the left-out records
         fit <- do.call(rapid, c(
           list(X = data[train_idx, ], Y = synth, key_vars = key_vars, target_var = target_var,
-               holdout = data[test_idx, ], baseline_data = X, store_predictions = TRUE,
+               holdout = data[test_idx, ], baseline_data = baseline, store_predictions = TRUE,
                verbose = FALSE),
           dots))
         if (nrow(fit$records) != length(train_idx) ||
             nrow(fit$holdout$records) != length(test_idx)) {
-          .rapid_abort(c("The fit of fold ", fold_id, " scored a different number of records ",
-                         "than it was given."), "internal")
+          .rapid_abort(c("The fit of fold ", fold_id, " of repetition ", r, " scored a ",
+                         "different number of records than it was given."), "internal")
         }
         inside <- .rapid_cv_values(fit, fit$records)
         outside <- .rapid_cv_values(fit, fit$holdout$records)
@@ -418,13 +430,13 @@ rapid_synthesizer_cv <- function(X,
       }
       fits[[fit_id]] <- fit
       fold_ids[[fit_id]] <- c(repetition = r, fold = fold_id)
-      if (verbose) message(sprintf("done (RAPID: %.3f)", .rapid_cv_fold_values(fit)$rapid))
+      if (verbose) message(sprintf("done (RAPID: %.3f)", .rapid_cv_fold_values(fit, paired)$rapid))
     }
   }
 
   # ---- Aggregate ----
   fold_df <- do.call(rbind, lapply(seq_along(fits), function(i) {
-    v <- .rapid_cv_fold_values(fits[[i]])
+    v <- .rapid_cv_fold_values(fits[[i]], paired)
     cols <- c(
       if (paired || repeats > 1) list(repetition = fold_ids[[i]][["repetition"]]),
       list(fold = fold_ids[[i]][["fold"]], n = v$n, rapid = v$rapid, chance = v$chance,
@@ -534,18 +546,41 @@ rapid_synthesizer_cv <- function(X,
 
 #' The values of a fold: the scored records, or under paired folds the holdout
 #'
+#' @param paired Is the cross-validation paired? An unpaired fit can carry a
+#'   holdout the user passed in `...`; its fold values are still those of the
+#'   scored records.
 #' @return `list(n, rapid, chance, excess, metrics)`.
 #' @noRd
-.rapid_cv_fold_values <- function(fit) {
-  ho <- fit$holdout
-  if (is.null(ho)) {
+.rapid_cv_fold_values <- function(fit, paired) {
+  if (!paired) {
     return(list(n = fit$n_total, rapid = fit$rapid, chance = fit$chance,
                 excess = fit$excess, metrics = fit$model_metrics))
   }
+  ho <- fit$holdout
   pred <- fit$attack$holdout$pred
   list(n = ho$n, rapid = ho$rapid, chance = ho$chance, excess = ho$excess,
        metrics = .compute_rapid_metrics(fit$attack$holdout$y,
                                         if (fit$is_categorical) pred else pred$point))
+}
+
+#' A categorical target prepared once for paired folds
+#'
+#' The target becomes a factor on the values of all records, and a missing
+#' value the level "missing", with one warning. The records with a missing value
+#' stay in the folds and in the denominator, as in `rapid()`.
+#' @noRd
+.rapid_cv_prepare_categorical <- function(data, target_var) {
+  y <- data[[target_var]]
+  if (!is.factor(y)) y <- factor(y)
+  if (anyNA(y)) {
+    .rapid_warn_missing_target(target_var, c(X = sum(is.na(y))), c(
+      .rapid_na_treatment(TRUE, NULL, NULL),
+      " The records of X with a missing value stay in the denominator of RAPID."))
+    y <- addNA(y)
+    levels(y)[is.na(levels(y))] <- "missing"
+  }
+  data[[target_var]] <- y
+  data
 }
 
 #' The fields of a paired cross-validation
@@ -558,6 +593,10 @@ rapid_synthesizer_cv <- function(X,
 #' @param gain Is the rule a gain rule (scores are comparable)?
 #' @noRd
 .rapid_cv_paired <- function(tally, flag_sums, rows, k, gain) {
+  if (any(tally$n_in == 0) || any(tally$n_out == 0)) {
+    .rapid_abort(c("Some records were not scored both inside and outside the training data ",
+                   "of a fit."), "internal")
+  }
   score_in <- if (gain) tally$score_in / tally$n_in else NA_real_
   score_out <- if (gain) tally$score_out / tally$n_out else NA_real_
   records <- data.frame(id = rows, n_in = tally$n_in, n_out = tally$n_out,
@@ -599,7 +638,7 @@ rapid_synthesizer_cv <- function(X,
          NA_real_
        },
        release_specific_score = mean(records$d_score),
-       repeats = per_repetition,
+       repetitions = per_repetition,
        flag_sums = flag_sums)
 }
 
@@ -608,9 +647,9 @@ rapid_synthesizer_cv <- function(X,
 .rapid_cv_all_perms <- function(k) {
   if (k == 1) return(matrix(1L, 1, 1))
   sub <- .rapid_cv_all_perms(k - 1)
-  do.call(rbind, lapply(seq_len(k), function(first) {
+  unname(do.call(rbind, lapply(seq_len(k), function(first) {
     cbind(first, ifelse(sub >= first, sub + 1L, sub))
-  }))
+  })))
 }
 
 #' Permutation test of the participation effect
@@ -654,16 +693,28 @@ rapid_synthesizer_cv <- function(X,
 #' @noRd
 .create_stratified_folds <- function(y, k) {
   folds <- vector("list", k)
+  # A missing value is a class of its own, so that no record is lost. The
+  # classes keep the order of unique(y), and with it the random numbers drawn.
   for (cls in unique(y)) {
-    class_indices <- which(y == cls)
-    shuffled <- sample(class_indices)
+    class_indices <- if (is.na(cls)) which(is.na(y)) else which(y == cls)
+    # sample() on a single index n would permute 1:n; sample.int() draws the same
+    # numbers as sample() for longer vectors
+    shuffled <- class_indices[sample.int(length(class_indices))]
     fold_assignment <- rep(seq_len(k), length.out = length(class_indices))
     for (fold_id in seq_len(k)) {
       folds[[fold_id]] <- c(folds[[fold_id]],
                             shuffled[fold_assignment == fold_id])
     }
   }
-  lapply(folds, sample)
+  lapply(folds, function(f) f[sample.int(length(f))])
+}
+
+
+# The attacker line is that of the first fold; this line says when it differs
+.rapid_cv_attacker_line <- function(x) {
+  attackers <- vapply(x$fits, function(fit) fit$attacker, character(1))
+  if (length(unique(attackers)) < 2) return(NULL)
+  "  The attacker line differs by fold (fits[[i]]$attacker)"
 }
 
 
@@ -696,6 +747,7 @@ format.rapid_cv <- function(x, digits = 3, ...) {
            if (x$settings$stratified && x$settings$is_categorical) ", stratified",
            if (isTRUE(x$settings$paired)) ", paired", ")"),
     paste0("Target '", x$settings$target_var, "', attacker ", x$attacker),
+    .rapid_cv_attacker_line(x),
     paste0("Rule: ", format(x$rule)),
     .rapid_cv_threshold_line(x, f),
     paste0("RAPID: mean ", f(s$mean), ", SD ", f(s$sd), ", 95% CI [", f(s$ci_lower), ", ",
@@ -705,14 +757,15 @@ format.rapid_cv <- function(x, digits = 3, ...) {
     },
     if (!is.null(x$release_specific)) {
       c(paste0("Paired: RAPID inside the training data ", f(x$rapid_in), ", outside ",
-               f(x$rapid_out), "; participation effect (release_specific) ",
-               f(x$release_specific)),
+               f(x$rapid_out)),
         paste0("Inference (holdout): ", f(x$rapid_out)),
         paste0("Participation effect: ", f(x$release_specific), " [", f(x$release_specific_ci[1]),
                ", ", f(x$release_specific_ci[2]), "], p = ",
                .rapid_cv_format_p(x$release_specific_p_perm), " (permutation), ",
                .rapid_cv_format_p(x$release_specific_p), " (Wald)"),
-        paste0("On scores: ", f(x$release_specific_score)))
+        if (!is.na(x$release_specific_score)) {
+          paste0("On scores: ", f(x$release_specific_score))
+        })
     },
     "Next: summary(), plot(), as.data.frame()"
   )
@@ -750,9 +803,9 @@ summary.rapid_cv <- function(object, ...) {
                                     "release_specific_se", "release_specific_ci",
                                     "release_specific_p", "release_specific_p_perm",
                                     "release_specific_normalized", "release_specific_score")],
-           repeats = object$repeats,
-           sd_release_specific = if (nrow(object$repeats) > 1) {
-             stats::sd(object$repeats$release_specific)
+           repetitions = object$repetitions,
+           sd_release_specific = if (nrow(object$repetitions) > 1) {
+             stats::sd(object$repetitions$release_specific)
            } else {
              NA_real_
            })
@@ -801,10 +854,14 @@ format.summary.rapid_cv <- function(x, ...) {
         paste0("  p-value: ", .rapid_cv_format_p(pa$release_specific_p_perm), " (permutation), ",
                .rapid_cv_format_p(pa$release_specific_p), " (Wald)"),
         paste0("  Normalized (Anonymeter form): ", f(pa$release_specific_normalized)),
-        paste0("  On scores: ", f(pa$release_specific_score)),
+        if (!is.na(pa$release_specific_score)) {
+          paste0("  On scores: ", f(pa$release_specific_score))
+        },
         paste0("Repetitions (", x$repeats_n, "):"),
-        paste0("  ", utils::capture.output(print(x$repeats, row.names = FALSE, digits = 4))),
-        paste0("  SD of release_specific over the repetitions: ", f(x$sd_release_specific)))
+        paste0("  ", utils::capture.output(print(x$repetitions, row.names = FALSE, digits = 4))),
+        if (!is.na(x$sd_release_specific)) {
+          paste0("  SD of release_specific over the repetitions: ", f(x$sd_release_specific))
+        })
     },
     "Folds:",
     paste0("  ", utils::capture.output(print(x$folds, row.names = FALSE, digits = 4)))
@@ -822,10 +879,13 @@ print.summary.rapid_cv <- function(x, ...) {
 #' @export
 plot.rapid_cv <- function(x, ...) {
   s <- x$cv_summary
+  repetition <- if (is.null(x$folds$repetition)) 1 else x$folds$repetition
   df <- rbind(
-    data.frame(fold = x$folds$fold, value = x$folds$rapid, series = "RAPID"),
+    data.frame(repetition = repetition, fold = x$folds$fold, value = x$folds$rapid,
+               series = "RAPID"),
     if (!anyNA(x$folds$chance)) {
-      data.frame(fold = x$folds$fold, value = x$folds$chance, series = "Chance level")
+      data.frame(repetition = repetition, fold = x$folds$fold, value = x$folds$chance,
+                 series = "Chance level")
     }
   )
   p <- ggplot2::ggplot(df, ggplot2::aes(x = .data$fold, y = .data$value,
@@ -834,13 +894,16 @@ plot.rapid_cv <- function(x, ...) {
                       fill = "steelblue", alpha = 0.15) +
     ggplot2::geom_hline(yintercept = s$mean, colour = "steelblue", linetype = "dashed") +
     ggplot2::geom_point(size = 2.5) +
-    ggplot2::scale_x_continuous(breaks = x$folds$fold) +
+    ggplot2::scale_x_continuous(breaks = sort(unique(x$folds$fold))) +
     ggplot2::scale_colour_manual(values = c(RAPID = "steelblue", `Chance level` = "grey50")) +
     ggplot2::theme_minimal() +
     ggplot2::labs(
       x = "Fold", y = "Share of records at risk", colour = NULL, shape = NULL,
       title = "RAPID by cross-validation fold",
       subtitle = sprintf("Dashed = mean RAPID %.3f, band = 95%% interval of the mean", s$mean))
+  if (length(unique(repetition)) > 1) {
+    p <- p + ggplot2::facet_wrap(ggplot2::vars(.data$repetition), labeller = "label_both")
+  }
   print(p)
   invisible(p)
 }

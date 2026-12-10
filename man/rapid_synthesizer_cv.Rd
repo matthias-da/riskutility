@@ -78,7 +78,10 @@ section "Inference and participation effect". \code{holdout},
 \code{baseline_data} and \code{store_predictions} cannot be passed in
 \code{...} then. For a numeric target under \code{na_strategy = "drop"}
 (the default of \code{rapid()}) the records with a missing target are
-removed before the folds are drawn, with a warning.}
+removed before the folds are drawn, with a warning. A categorical target
+becomes a factor on the values of all records before the folds are drawn,
+and a missing value becomes the level \code{"missing"}, with one warning.
+The synthesizer and every fit receive these prepared records.}
 
 \item{repeats}{Number of repetitions of the cross-validation, a whole number
 of at least 1 (default 1). Each repetition draws new folds. With
@@ -128,9 +131,10 @@ An object of class \code{"rapid_cv"} with components:
 \code{chance}, \code{excess}, the model metrics and the
 \code{threshold} of the fold (it differs between folds under
 \code{threshold_rule = "permutation"}). With \code{repeats > 1}
-or \code{paired = TRUE} it starts with the column \code{repetition}. Under \code{paired = TRUE}
-the values belong to the left-out records (the holdout of the fold),
-and the column \code{rapid_in} holds RAPID on the training records.}
+or \code{paired = TRUE} it starts with the column \code{repetition}.
+Under \code{paired = TRUE} the values belong to the left-out records
+(the holdout of the fold), and the column \code{rapid_in} holds RAPID
+on the training records.}
 \item{fits}{List of the \code{rapid} objects of the folds.}
 \item{cv_summary}{List with \code{mean}, \code{sd}, \code{se},
 \code{median}, \code{min}, \code{max}, \code{ci_lower},
@@ -145,7 +149,8 @@ equals \code{rapid_out} up to the fold sizes.}
 permutation threshold the print adds the range of the fold thresholds.}
 \item{method, threshold, model_type, attacker}{Method and threshold of
 the rule, the attacker model and its settings line, all taken from the
-first fold.}
+first fold. When the attacker line differs between folds (a tuned node
+size, the size of a pruned tree), the print says so.}
 \item{settings}{List of the settings: \code{k}, \code{cv_type},
 \code{stratified}, \code{is_categorical}, \code{n_original},
 \code{target_var}, \code{key_vars}, \code{paired}, \code{repeats}.}
@@ -175,7 +180,7 @@ number of permutations or draws) and \code{exact}.}
 \code{rapid_out} is 1.}
 \item{release_specific_score}{\code{mean(d_score)}, the participation
 effect on the scores (\code{NA} unless the rule is a gain rule).}
-\item{repeats}{Data frame with one row per repetition: \code{repetition},
+\item{repetitions}{Data frame with one row per repetition: \code{repetition},
 \code{rapid_in}, \code{rapid_out}, \code{release_specific}.}
 \item{flag_sums}{List with one \code{k x k} matrix per repetition. Entry
 \code{[g, j]} is the number of flagged records of fold \code{g} in the
@@ -193,7 +198,8 @@ It is not truncated and can leave the range from 0 to 1.
 invisibly. \code{summary()} returns an object of class
 \code{"summary.rapid_cv"} with the statistics over the folds and the fold
 table. \code{plot()} draws RAPID and the chance level by fold with the mean
-and its interval and returns the ggplot object, invisibly.
+and its interval, in one panel per repetition when there are several, and
+returns the ggplot object, invisibly.
 \code{as.data.frame()} returns \code{folds}, or with \code{what =
 "records"} the per-record table of a paired result (an error for an unpaired
 one).
@@ -250,16 +256,17 @@ difference \code{d_flag}; the interval is the effect \eqn{\pm 1.96} standard
 errors, and the Wald p-value is one-sided for \code{release_specific > 0}.
 The records of a fold share the synthetic data and the attacker, and the
 repetitions share the records, so the interval and the Wald p-value are a
-rough guide, as the fold interval is. The permutation test assumes that
+rough guide, as the fold interval is, in particular when few records are
+flagged. The permutation test assumes that
 under the null it does not matter in which fit a fold was held out. It
 permutes, in every repetition, which fit counts as the one that held a fold
 out, so it keeps the records of a fold together. With one repetition its
 smallest p-value is \code{1 / factorial(k)}. It enumerates all
 permutations when \code{factorial(k)^repeats} is at most 10000, and else
 draws 9999 random ones from the current random-number state, so with
-\code{seed = NULL} the p-value varies between calls. \code{release_specific_normalized}
-is \code{(rapid_in - rapid_out) / (1 - rapid_out)}, the form of the risk of
-Anonymeter (Giomi et al. 2023).
+\code{seed = NULL} the p-value varies between calls.
+\code{release_specific_normalized} is \code{(rapid_in - rapid_out) / (1 -
+rapid_out)}, the form of the risk of Anonymeter (Giomi et al. 2023).
 
 With \code{repeats > 1} and \code{paired = FALSE} the fold interval uses
 \code{k * repeats} fold values that reuse the same records. Repetitions make

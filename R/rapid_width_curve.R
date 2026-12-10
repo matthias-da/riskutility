@@ -89,7 +89,7 @@ rapid_width_curve <- function(x, widths = NULL, seed = NULL) {
   out <- data.frame(width = widths, rapid = res[, "rapid"], chance = res[, "chance"],
                     row.names = NULL)
   out$excess <- out$rapid - out$chance
-  structure(out, scale = if (is.null(rule$scale)) "value" else rule$scale,
+  structure(out, scale = rule$scale,
             class = c("rapid_width_curve", "data.frame"))
 }
 

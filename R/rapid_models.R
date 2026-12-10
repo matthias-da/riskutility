@@ -294,6 +294,10 @@
   best <- NULL
   for (m in rev(.ranger_node_sizes)) {
     cand <- .learner_call(quote(ranger::ranger), c(args, list(min.node.size = m)), env)
+    if (is.null(cand$prediction.error) || is.na(cand$prediction.error)) {
+      .rapid_abort(c("tune_node_size = TRUE needs the out-of-bag error of the forest. Drop ",
+                     "oob.error = FALSE or set tune_node_size = FALSE."), "input")
+    }
     if (is.null(best) || cand$prediction.error < best$prediction.error) best <- cand
   }
   best

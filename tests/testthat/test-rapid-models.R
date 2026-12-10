@@ -660,3 +660,32 @@ test_that("tune_node_size works for a categorical target, is reproducible and no
   expect_warning(rapid(d, d, qi, "g", model_type = "lookup", tune_node_size = TRUE, seed = 1),
                  class = "rapid_warning_ignored_argument")
 })
+
+test_that("tune_node_size keeps the smallest out-of-bag error, the larger node size on a tie", {
+  d <- sim_numeric(120, seed = 1)
+  args <- list(formula = y ~ x1 + x2, data = d, num.trees = 50, seed = 7)
+  best <- .ranger_tune_node_size(args, environment())
+  errors <- vapply(.ranger_node_sizes, function(m) {
+    ranger::ranger(y ~ x1 + x2, data = d, num.trees = 50, seed = 7,
+                   min.node.size = m)$prediction.error
+  }, numeric(1))
+  chosen <- max(.ranger_node_sizes[errors == min(errors)])
+  expect_equal(best$min.node.size, chosen)
+  expect_equal(best$prediction.error, min(errors))
+  # A tie goes to the larger node size: a constant target gives every candidate
+  # the out-of-bag error 0
+  flat <- d
+  flat$y <- 5
+  tie <- .ranger_tune_node_size(list(formula = y ~ x1 + x2, data = flat, num.trees = 50,
+                                     seed = 7), environment())
+  expect_equal(tie$prediction.error, 0)
+  expect_equal(tie$min.node.size, max(.ranger_node_sizes))
+})
+
+test_that("tune_node_size without out-of-bag error is an input error (M2)", {
+  d <- sim_numeric(120, seed = 1)
+  s <- noisy_copy(d, seed = 2)
+  expect_error(rapid(d, s, c("x1", "x2"), "y", model_type = "rf", tune_node_size = TRUE,
+                     oob.error = FALSE, seed = 1),
+               class = "rapid_error_input")
+})

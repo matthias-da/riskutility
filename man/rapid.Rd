@@ -62,8 +62,9 @@ cart, \code{prune = FALSE} keeps the tree as grown. For rf,
 (default \code{FALSE}; not together with \code{min.node.size}). The old
 argument names \code{original_data}, \code{synthetic_data},
 \code{quasi_identifiers} and \code{sensitive_attribute} are accepted as
-aliases of the first four arguments. A name within a typing error of an argument of \code{rapid()}
-(for example \code{num_taus} or \code{nperm}) is an error of class
+aliases of the first four arguments. A name within a typing error of an
+argument of \code{rapid()} (for example \code{num_taus} or \code{nperm})
+is an error of class
 \code{"rapid_error_input"}. Every other unknown name is passed to the
 model. \code{tau}, \code{epsilon}, \code{tolerance} and
 \code{n_permutations} are not arguments of \code{rapid()}: the threshold is
@@ -189,7 +190,10 @@ exact form, lookup no grid. See the section "Attackers".}
 \code{model_type = "lm"} and a numeric target. Other attackers ignore it,
 with a warning when it is given. \code{"auto"} takes the log scale when the
 error metric is relative, all observed synthetic target values are positive
-and the log model has the higher likelihood. \code{"log"} with a zero or
+and the log model has the higher likelihood. Under a rank or normal band
+(\code{num_band_scale}) the rule has no error metric, and the choice is
+made as for the relative metric \code{"symmetric"}, so the log scale can be
+taken. \code{"log"} with a zero or
 negative synthetic value is an error. On the log scale the point prediction
 is the predictive median. See the section "Attackers".}
 
@@ -329,6 +333,8 @@ permutations (\code{NA} if \code{n_perm = 0}).}
 \item{\code{excess}}{\code{rapid - chance}.}
 \item{\code{holdout}}{\code{list(rapid, chance, excess, n, records)} of the
 holdout records (\code{NULL} without holdout).}
+\item{\code{baseline_ref}}{The prepared reference values from
+\code{baseline_data} (\code{NULL} without \code{baseline_data}).}
 \item{\code{release_specific}}{\code{rapid - holdout$rapid}, the part of
 RAPID that is specific to the records used for the release (\code{NULL}
 without holdout). No interval is computed. With the flags treated as
@@ -378,8 +384,6 @@ threshold: \eqn{r_i} (band, \code{RCS_marginal}), the error (point), the
 ratio (\code{RCS_conditional}) or the NCE score.}
 \item{\code{baseline}}{Per record, the baseline \eqn{b_i} of the rule
 (\code{NULL} for \code{NCE}).}
-\item{\code{baseline_ref}}{The prepared reference values from
-\code{baseline_data} (\code{NULL} without \code{baseline_data}).}
 \item{\code{at_risk}}{Per record, the flag.}
 \item{\code{record_cols}}{Named character vector that maps the plain column
 names of the rule to their names in \code{records}.}
@@ -542,10 +546,13 @@ values (\code{num_band_width = 0.05}). The normal scale maps these positions
 to normal scores and asks whether the attacker comes within \eqn{\pm h}{+/-
 h} standard deviations after this normalisation (\eqn{h}{h} =
 \code{num_band_width}). The bounds of such a band are original values, taken
-from the positions of \eqn{y_i}{y_i} among the original values. Rank and
-normal bands therefore give the same RAPID for a target and for any strictly
-increasing transformation of it, such as income and log income, and the
-band depends on the original data, not on the true value alone.
+from the positions of \eqn{y_i}{y_i} among the original values. The band
+depends on the original data, not on the true value alone. The band and the
+baseline of a record are therefore the same for a target and for any
+strictly increasing transformation of it, such as income and log income.
+RAPID is the same when the attacker's predictive distribution transforms
+with the target. A tree or a forest fitted to the transformed target can
+differ.
 
 \strong{Numeric target, point rule} (\code{num_eval_method = "point"}). A
 record is at risk when the error of the point prediction is below the
@@ -680,9 +687,9 @@ other attackers, with a warning.
 
 With \code{tune_node_size = TRUE} the forest is fitted once for each node
 size of \code{1, 3, 5, 10, 20} and the fit with the smallest out-of-bag
-error on the synthetic data is kept (the larger node size wins a tie). This is
-what an attacker can do with the data available to the attacker. All candidates start from one
-seed drawn from the random stream, so \code{set.seed()} or \code{seed} keeps
+error on the synthetic data is kept (the larger node size wins a tie). The
+attacker needs only the synthetic data for this choice. All candidates start
+from one seed drawn from the random stream, so \code{set.seed()} or \code{seed} keeps
 the result reproducible. The argument is ignored by the other attackers, with
 a warning.
 

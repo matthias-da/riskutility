@@ -111,3 +111,42 @@ test_that("baseline_data = X gives the default result under every na_strategy", 
     }
   }
 })
+
+test_that("the companions take baseline_data and keep the stored reference", {
+  d <- sim_numeric(300, seed = 1)
+  s <- noisy_copy(d, seed = 2)
+  qi <- c("x1", "x2")
+  part <- rapid(d[1:100, ], s, qi, "y", model_type = "lm", num_band_scale = "rank",
+                baseline_data = d, seed = 1)
+  own <- rapid(d[1:100, ], s, qi, "y", model_type = "lm", num_band_scale = "rank", seed = 1)
+  expect_false(isTRUE(all.equal(part$records$b, own$records$b)))
+  expect_output(print(part), "Baseline reference: 300 values of baseline_data", fixed = TRUE)
+  expect_false(any(grepl("Baseline reference", capture.output(print(own)), fixed = TRUE)))
+  # On the data, each companion passes baseline_data on to rapid()
+  suite <- rapid_suite(d[1:100, ], s, qi, "y", model_types = "lm", num_band_scale = "rank",
+                       baseline_data = d, seed = 1)
+  expect_equal(suite$fits$lm$rapid, part$rapid)
+  expect_equal(length(suite$fits$lm$baseline_ref), 300)
+  tst <- rapid_test(d[1:100, ], s, qi, "y", model_type = "lm", num_band_scale = "rank",
+                    baseline_data = d, n_permutations = 19, seed = 1)
+  expect_equal(tst$rapid, part$rapid)
+  qc <- rapid_qi_contribution(d[1:100, ], s, qi, "y", model_type = "lm",
+                              num_band_scale = "rank", baseline_data = d,
+                              n_permutations = 0, seed = 1)
+  expect_equal(qc$rapid, part$rapid)
+  ts_data <- rapid_threshold_select(d[1:100, ], s, qi, "y", model_type = "lm",
+                                    num_band_scale = "rank", baseline_data = d,
+                                    n_permutations = 19, seed = 1)
+  ts_obj <- rapid_threshold_select(part, n_permutations = 19, seed = 1)
+  ts_own <- rapid_threshold_select(own, n_permutations = 19, seed = 1)
+  expect_equal(ts_data$results$rapid_obs, ts_obj$results$rapid_obs)
+  expect_false(isTRUE(all.equal(ts_obj$results$rapid_obs, ts_own$results$rapid_obs)))
+  # On an object, rapid_test() permutes against the stored reference
+  expect_equal(length(part$attack$ref_y), 300)
+  t_part <- rapid_test(part, n_permutations = 19, seed = 1)
+  t_own <- rapid_test(own, n_permutations = 19, seed = 1)
+  t_data <- rapid_test(d[1:100, ], s, qi, "y", model_type = "lm", num_band_scale = "rank",
+                       baseline_data = d, n_permutations = 19, seed = 1)
+  expect_equal(t_part$null_distribution, t_data$null_distribution)
+  expect_false(isTRUE(all.equal(t_part$null_distribution, t_own$null_distribution)))
+})

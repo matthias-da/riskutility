@@ -374,8 +374,15 @@
     .rapid_unknown_scale(rule$scale))
 }
 
+#' Is the rule a band rule?
+#' @noRd
+.rule_is_band <- function(rule) inherits(rule, "rapid_rule_band")
+
+#' Refuse a rule that is not a band rule
+#' @return The rule, invisibly.
+#' @noRd
 .rule_check_band <- function(rule) {
-  if (!inherits(rule, "rapid_rule_band")) {
+  if (!.rule_is_band(rule)) {
     .rapid_abort("Only the band rule of a numeric target has a band width.", "input")
   }
   invisible(rule)
