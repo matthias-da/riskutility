@@ -381,8 +381,8 @@ predict.rapid <- function(object, newdata, ...) {
                          object$is_categorical, p$num_dist, p$n_quantiles,
                          point_only = !new$has_target)
   if (new$has_target) {
-    ref_y <- .rapid_data(object)[[target]]
-    return(.rapid_score_records(object$rule, pred, new$data[[target]], ref_y, new$data,
+    return(.rapid_score_records(object$rule, pred, new$data[[target]],
+                                .rapid_reference(object), new$data,
                                 object$is_categorical)$rec$records)
   }
   out <- new$data
@@ -438,12 +438,19 @@ summary.rapid <- function(object, common_share = 0.7, level = 0.95, ...) {
   ), class = "summary.rapid")
 }
 
-# The band of the 10th, 50th and 90th percentile of the original target in original
+# Reference values of the baseline of a rapid object: those of baseline_data, the
+# original target of the scored records otherwise
+.rapid_reference <- function(object) {
+  if (is.null(object$baseline_ref)) .rapid_data(object)[[object$target_var]]
+  else object$baseline_ref
+}
+
+# The band of the 10th, 50th and 90th percentile of the reference in original
 # units; NULL unless the rule is a band
 .rapid_band_positions <- function(object) {
   rule <- object$rule
   if (object$is_categorical || !inherits(rule, "rapid_rule_band")) return(NULL)
-  ref_y <- .rapid_data(object)[[object$target_var]]
+  ref_y <- .rapid_reference(object)
   value <- unname(stats::quantile(ref_y, c(0.1, 0.5, 0.9), type = 1, na.rm = TRUE))
   band <- .rule_band(rule, value, ref_y)
   data.frame(position = c("P10", "P50", "P90"), value = value, lo = band$lo, hi = band$hi,

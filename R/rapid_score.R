@@ -445,6 +445,15 @@ format.rapid_rule_NCE <- function(x, ...) {
 #' @noRd
 .rule_score <- function(rule, pred, y, ref_y) UseMethod(".rule_score")
 
+#' Reference values of the baseline of an attack
+#'
+#' The values of `baseline_data` (`attack$ref_y`) when `rapid()` was given
+#' them, the true values of the scored records otherwise.
+#' @noRd
+.rapid_ref_y <- function(attack) {
+  if (is.null(attack$ref_y)) attack$y else attack$ref_y
+}
+
 #' Scores under permuted true values
 #'
 #' The attacker is held fixed: each record keeps its prediction, the true values
@@ -454,12 +463,12 @@ format.rapid_rule_NCE <- function(x, ...) {
 #' @param attack A `rapid_attack`.
 #' @param rule A `rapid_rule`.
 #' @param n_perm Number of permutations.
-#' @param ref_y Reference values of the baseline (the original values; for a
-#'   holdout they differ from the permuted values).
+#' @param ref_y Reference values of the baseline (the original values, or those
+#'   of `baseline_data`; for a holdout they differ from the permuted values).
 #' @return Numeric matrix, one row per record and one column per permutation,
 #'   holding the score of the rule.
 #' @noRd
-.rapid_null <- function(attack, rule, n_perm, ref_y = attack$y) {
+.rapid_null <- function(attack, rule, n_perm, ref_y = .rapid_ref_y(attack)) {
   y <- attack$y
   null <- vapply(seq_len(n_perm), function(k) {
     .rule_score(rule, attack$pred, y[sample.int(length(y))], ref_y)[[rule$score_var]]

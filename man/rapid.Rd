@@ -34,6 +34,7 @@ rapid(X, ...)
   threshold_rule = c("fixed", "permutation"),
   perm_level = 0.95,
   holdout = NULL,
+  baseline_data = NULL,
   store_model = FALSE,
   store_predictions = TRUE,
   seed = NULL,
@@ -243,13 +244,25 @@ the release, with the columns \code{key_vars} and \code{target_var}
 (default \code{NULL}, the holdout of a \code{synth_pair} is used when there
 is one). They are scored with the same attacker and rule as \code{X}, under
 a permutation threshold with the threshold found on \code{X}. Their
-baselines and permutations take the values of \code{X} as reference. The
+baselines and permutations take the values of \code{X} (or of
+\code{baseline_data}) as reference. The
 result is in the field \code{holdout}, and \code{release_specific} is RAPID
 minus the holdout RAPID. Missing values are treated as described in the
 section "Missing values". A holdout with factor levels that occur neither
 in \code{X} nor in \code{Y} is refused with an error of class
 \code{"rapid_error_levels"}. This includes a missing value of a categorical
 target when neither \code{X} nor \code{Y} has one.}
+
+\item{baseline_data}{data frame with the column \code{target_var}, or
+\code{NULL} (default). Only that column is used; missing values are
+dropped. Its values are the reference of the marginal baseline, of the
+band on the rank or normal scale and of the permutations, for the records
+of \code{X}, the holdout and \code{predict()}. With \code{NULL} the
+reference is the target of the scored records of \code{X}. Use it when
+\code{X} is a part of the original data, so that the baseline of every part
+comes from all original records. A categorical target may take only levels
+of \code{X} and \code{Y}; other values are refused with an error of class
+\code{"rapid_error_input"}.}
 
 \item{store_model}{logical. If \code{TRUE}, the result keeps the fitted model
 (field \code{model}) and, in the field \code{predictor}, the attacker, the
@@ -356,6 +369,8 @@ threshold: \eqn{r_i} (band, \code{RCS_marginal}), the error (point), the
 ratio (\code{RCS_conditional}) or the NCE score.}
 \item{\code{baseline}}{Per record, the baseline \eqn{b_i} of the rule
 (\code{NULL} for \code{NCE}).}
+\item{\code{baseline_ref}}{The prepared reference values from
+\code{baseline_data} (\code{NULL} without \code{baseline_data}).}
 \item{\code{at_risk}}{Per record, the flag.}
 \item{\code{record_cols}}{Named character vector that maps the plain column
 names of the rule to their names in \code{records}.}

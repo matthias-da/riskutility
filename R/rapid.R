@@ -177,13 +177,24 @@
 #'   (default \code{NULL}, the holdout of a \code{synth_pair} is used when there
 #'   is one). They are scored with the same attacker and rule as \code{X}, under
 #'   a permutation threshold with the threshold found on \code{X}. Their
-#'   baselines and permutations take the values of \code{X} as reference. The
+#'   baselines and permutations take the values of \code{X} (or of
+#'   \code{baseline_data}) as reference. The
 #'   result is in the field \code{holdout}, and \code{release_specific} is RAPID
 #'   minus the holdout RAPID. Missing values are treated as described in the
 #'   section "Missing values". A holdout with factor levels that occur neither
 #'   in \code{X} nor in \code{Y} is refused with an error of class
 #'   \code{"rapid_error_levels"}. This includes a missing value of a categorical
 #'   target when neither \code{X} nor \code{Y} has one.
+#' @param baseline_data data frame with the column \code{target_var}, or
+#'   \code{NULL} (default). Only that column is used; missing values are
+#'   dropped. Its values are the reference of the marginal baseline, of the
+#'   band on the rank or normal scale and of the permutations, for the records
+#'   of \code{X}, the holdout and \code{predict()}. With \code{NULL} the
+#'   reference is the target of the scored records of \code{X}. Use it when
+#'   \code{X} is a part of the original data, so that the baseline of every part
+#'   comes from all original records. A categorical target may take only levels
+#'   of \code{X} and \code{Y}; other values are refused with an error of class
+#'   \code{"rapid_error_input"}.
 #' @param store_model logical. If \code{TRUE}, the result keeps the fitted model
 #'   (field \code{model}) and, in the field \code{predictor}, the attacker, the
 #'   prepared synthetic data and the distribution settings. \code{predict()} and
@@ -304,6 +315,8 @@
 #'     ratio (\code{RCS_conditional}) or the NCE score.}
 #'   \item{\code{baseline}}{Per record, the baseline \eqn{b_i} of the rule
 #'     (\code{NULL} for \code{NCE}).}
+#'   \item{\code{baseline_ref}}{The prepared reference values from
+#'     \code{baseline_data} (\code{NULL} without \code{baseline_data}).}
 #'   \item{\code{at_risk}}{Per record, the flag.}
 #'   \item{\code{record_cols}}{Named character vector that maps the plain column
 #'     names of the rule to their names in \code{records}.}
@@ -912,6 +925,7 @@ rapid.default <- function(X, Y,
                           perm_level = 0.95,
                           # Records the attacker has not seen
                           holdout = NULL,
+                          baseline_data = NULL,
                           # Output options
                           store_model = FALSE,
                           store_predictions = TRUE,
@@ -982,11 +996,17 @@ rapid.default <- function(X, Y,
                                   learner, "holdout")$data
   }
 
+  # Reference of baseline, band and permutations (NULL: the target of X)
+  baseline_ref <- if (!is.null(baseline_data)) {
+    .rapid_prepare_baseline(baseline_data, prepared$X[[inputs$target_var]], inputs$target_var)
+  }
+
   # Fit on the synthetic data, predict the original (and holdout) records
   if (verbose) message("  Fitting ", learner$name, " model on synthetic data...")
   attack <- .rapid_attack(prepared$X, prepared$Y, inputs$key_vars, inputs$target_var,
                           learner, num_dist, num_scale, scoring$rule$metric, n_quantiles,
                           holdout = holdout)
+  attack["ref_y"] <- list(baseline_ref)
 
   if (verbose) message("  Evaluating disclosure risk...")
   # The permutations start from the seed as well, so that update() without a
@@ -1082,6 +1102,40 @@ rapid.default <- function(X, Y,
   list(rule = rule, n_perm = n_perm, threshold_rule = threshold_rule, perm_level = perm_level)
 }
 
+#' Prepare the reference values of baseline_data
+#'
+#' @param data The `baseline_data` argument.
+#' @param y The prepared target of `X`; a numeric reference must be numeric, a
+#'   categorical one may take only its levels.
+#' @return The values of the target without missing values: a numeric vector,
+#'   or a factor on the levels of `y`.
+#' @noRd
+.rapid_prepare_baseline <- function(data, y, target_var) {
+  if (!is.data.frame(data)) .rapid_abort("'baseline_data' must be a data frame.", "input")
+  if (!target_var %in% names(data)) {
+    .rapid_abort(c("'baseline_data' has no column '", target_var, "'."), "input")
+  }
+  v <- data[[target_var]]
+  kind <- .rapid_var_kind(v, target_var, "baseline_data")
+  fitted_kind <- if (is.factor(y)) "categorical" else "numeric"
+  if (kind != fitted_kind) {
+    .rapid_abort(c("The target '", target_var, "' is ", kind, " in baseline_data but ",
+                   fitted_kind, " in X."), "input")
+  }
+  v <- v[!is.na(v)]
+  if (length(v) == 0) {
+    .rapid_abort(c("'baseline_data' has no observed values of '", target_var, "'."), "input")
+  }
+  if (kind == "numeric") return(as.numeric(v))
+  v <- as.character(v)
+  unknown <- setdiff(unique(v), levels(y))
+  if (length(unknown) > 0) {
+    .rapid_abort(c("Values of '", target_var, "' in baseline_data that occur neither in X ",
+                   "nor in Y: ", paste0("'", unknown, "'", collapse = ", "), "."), "input")
+  }
+  factor(v, levels = levels(y))
+}
+
 #' Prepared original data of a rapid object
 #'
 #' The record table is the prepared data followed by the columns of the rule.
@@ -1103,6 +1157,7 @@ rapid.default <- function(X, Y,
   attack <- x$attack
   attack["model"] <- list(x$model)
   attack["train"] <- list(x$predictor$train)
+  attack["ref_y"] <- list(x$baseline_ref)
   if (!is.null(attack$holdout)) {
     attack$holdout$data <- .rapid_data(x, x$holdout$records)
   }
@@ -1195,7 +1250,7 @@ rapid.default <- function(X, Y,
   chance_rates <- .rapid_chance_rates(rule, null)
   chance <- if (n_perm > 0) mean(chance_rates) else NA_real_
 
-  main <- .rapid_score_records(rule, attack$pred, attack$y, attack$y, data,
+  main <- .rapid_score_records(rule, attack$pred, attack$y, .rapid_ref_y(attack), data,
                                attack$is_categorical)
   sc <- main$sc
   score <- main$score
@@ -1243,6 +1298,7 @@ rapid.default <- function(X, Y,
     model = if (store_model) model,
     predictor = predictor,
     holdout = holdout,
+    baseline_ref = attack$ref_y,
     release_specific = if (!is.null(holdout)) sum(at_risk) / n - holdout$rapid,
     seed = seed,
     model_type = attack$learner$name,
@@ -1292,14 +1348,15 @@ rapid.default <- function(X, Y,
 #' Score the holdout of an attack
 #'
 #' The holdout is scored with the rule of the main result, its baseline and its
-#' permutations use the original values as reference.
+#' permutations use the reference of the original records (`.rapid_ref_y()`).
 #' @return `list(rapid, chance, excess, n, records)`.
 #' @noRd
 .rapid_score_holdout <- function(attack, rule, n_perm) {
   ho <- attack$holdout
-  null <- if (n_perm > 0) .rapid_null(ho, rule, n_perm, ref_y = attack$y)
+  ref_y <- .rapid_ref_y(attack)
+  null <- if (n_perm > 0) .rapid_null(ho, rule, n_perm, ref_y = ref_y)
   chance <- if (n_perm > 0) mean(.rapid_chance_rates(rule, null)) else NA_real_
-  s <- .rapid_score_records(rule, ho$pred, ho$y, attack$y, ho$data, attack$is_categorical)
+  s <- .rapid_score_records(rule, ho$pred, ho$y, ref_y, ho$data, attack$is_categorical)
   n <- length(s$at_risk)
   share <- sum(s$at_risk) / n
   list(rapid = share, chance = chance, excess = share - chance, n = n,
@@ -1350,7 +1407,7 @@ rapid.default <- function(X, Y,
 .rapid_fields <- c("rapid", "n_at_risk", "pct_at_risk", "n_total", "chance", "chance_rates",
                    "excess", "n_perm", "threshold_rule", "perm_level", "rule", "method",
                    "threshold", "score", "baseline", "at_risk", "records", "record_cols",
-                   "attack", "model", "predictor", "holdout", "release_specific", "seed",
+                   "attack", "model", "predictor", "holdout", "baseline_ref", "release_specific", "seed",
                    "model_type", "attacker", "note", "model_metrics", "formula", "key_vars",
                    "target_var", "is_categorical", "na", "call", "version")
 

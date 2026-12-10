@@ -1,0 +1,84 @@
+test_that("the baseline comes from baseline_data", {
+  d <- sim_numeric(300, seed = 1)
+  s <- noisy_copy(d, seed = 2)
+  qi <- c("x1", "x2")
+  full <- rapid(d, s, qi, "y", model_type = "lm", seed = 1)
+  part <- rapid(d[1:100, ], s, qi, "y", model_type = "lm", baseline_data = d, seed = 1)
+  expect_equal(part$records$b, full$records$b[1:100])
+  expect_equal(part$records$g, full$records$g[1:100])
+  own <- rapid(d[1:100, ], s, qi, "y", model_type = "lm", seed = 1)
+  expect_false(isTRUE(all.equal(own$records$b, part$records$b)))
+  expect_null(own$baseline_ref)
+  expect_equal(sort(part$baseline_ref), sort(d$y))
+})
+
+test_that("holdout, update() and predict() use the same reference", {
+  d <- sim_numeric(300, seed = 1)
+  s <- noisy_copy(d, seed = 2)
+  qi <- c("x1", "x2")
+  full <- rapid(d, s, qi, "y", model_type = "lm", num_band_scale = "rank", seed = 1)
+  r <- rapid(d[1:200, ], s, qi, "y", model_type = "lm", num_band_scale = "rank",
+             holdout = d[201:300, ], baseline_data = d, store_model = TRUE, seed = 1)
+  expect_equal(r$holdout$records$b, full$records$b[201:300])
+  expect_equal(update(r, num_tau = 0.2)$records$b, r$records$b)
+  expect_equal(predict(r, d[201:300, ])$b, full$records$b[201:300])
+})
+
+test_that("baseline_data works for a categorical target and is checked", {
+  d <- sim_categorical(300, seed = 1)
+  s <- d[sample(nrow(d)), ]
+  qi <- c("x1", "x2")
+  full <- rapid(d, s, qi, "y", seed = 1)
+  part <- rapid(d[1:100, ], s, qi, "y", baseline_data = d, seed = 1)
+  expect_equal(part$records$b, full$records$b[1:100])
+  expect_error(rapid(d[1:100, ], s, qi, "y", baseline_data = d[, qi]),
+               class = "rapid_error_input")
+  bad <- d
+  bad$y <- factor(rep("z", nrow(d)))
+  expect_error(rapid(d[1:100, ], s, qi, "y", baseline_data = bad), class = "rapid_error_input")
+  na <- d
+  na$y[1:10] <- NA
+  expect_equal(length(rapid(d[1:100, ], s, qi, "y", baseline_data = na, seed = 1)$baseline_ref),
+               290)
+})
+
+test_that("summary() reports the band in units of the baseline_data reference", {
+  d <- sim_numeric(300, seed = 1)
+  s <- noisy_copy(d, seed = 2)
+  qi <- c("x1", "x2")
+  full <- rapid(d, s, qi, "y", model_type = "lm", num_band_scale = "rank", seed = 1)
+  part <- rapid(d[1:100, ], s, qi, "y", model_type = "lm", num_band_scale = "rank",
+                baseline_data = d, seed = 1)
+  expect_equal(summary(part)$band_width, summary(full)$band_width)
+})
+
+test_that("rapid_width_curve() takes bands and baselines from baseline_data", {
+  d <- sim_numeric(300, seed = 1)
+  s <- noisy_copy(d, seed = 2)
+  qi <- c("x1", "x2")
+  widths <- c(0.05, 0.1)
+  part <- rapid(d[1:100, ], s, qi, "y", model_type = "lm", num_band_scale = "rank",
+                baseline_data = d, n_perm = 0, seed = 1)
+  cv <- rapid_width_curve(part, widths = widths)
+  expected <- vapply(widths, function(w) {
+    full <- rapid(d, s, qi, "y", model_type = "lm", num_band_scale = "rank",
+                  num_band_width = w, n_perm = 0, seed = 1)
+    mean(full$at_risk[1:100])
+  }, numeric(1))
+  expect_equal(cv$rapid, expected)
+})
+
+test_that("missing values of baseline_data are dropped for a numeric target", {
+  d <- sim_numeric(300, seed = 1)
+  s <- noisy_copy(d, seed = 2)
+  qi <- c("x1", "x2")
+  na <- d
+  na$y[1:10] <- NA
+  r <- rapid(d[1:100, ], s, qi, "y", model_type = "lm", num_band_scale = "rank",
+             baseline_data = na, seed = 1)
+  expect_equal(length(r$baseline_ref), 290)
+  expect_false(anyNA(r$records$b))
+  expect_error(rapid(d[1:100, ], s, qi, "y", model_type = "lm",
+                     baseline_data = data.frame(y = c("a", "b"))),
+               class = "rapid_error_input")
+})
