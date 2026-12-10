@@ -14,6 +14,9 @@ Risk and utility measurement for anonymized and synthetic data.
 devtools::install_github("matthias-da/riskutility")
 ```
 
+A seeded demo on simulated data runs with one command, see
+[Reproduce the health-twin demo](#reproduce-the-health-twin-demo).
+
 ## Overview
 
 The `riskutility` package provides comprehensive methods to measure disclosure risk and data utility for anonymized and synthetic data. It is designed to work standalone or integrated with the `simPop` package's S4 class structure.
@@ -295,7 +298,8 @@ script then runs `rapid()` on every release, with the diagnosis as the
 sensitive variable, and builds a per-person ledger of that person's
 record-level RAPID result across the releases. One command, run from the
 repository root, restores the pinned dependencies (`reproduce/renv.lock`,
-CRAN only, no paid licence), builds and installs riskutility from the
+from a dated CRAN snapshot of the Posit Public Package Manager, no paid
+licence), builds and installs riskutility from the
 checkout, and runs the demo:
 
 ```sh
@@ -305,6 +309,11 @@ Rscript reproduce/run.R
 It prints the ledger and writes `reproduce/output/ledger.csv`. The committed
 copy of that file is the reference output. The run takes about one minute
 once the packages are in the renv cache.
+
+The demo shows what the package computes today: the record-level RAPID
+result of one person in each release. An account that sums per-release
+log-odds gains over the yearly releases of one data holder is planned work
+and not part of this demo.
 
 ## License
 

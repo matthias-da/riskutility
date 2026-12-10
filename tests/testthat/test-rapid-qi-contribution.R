@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Tests for rapid_qi_contribution()
 
 .make_contrib_data <- function(n = 300, seed = 1) {

@@ -9,10 +9,11 @@
 #
 # Steps: (1) activate the project-local renv library in reproduce/ (renv
 # bootstraps the pinned renv version itself), (2) restore the package
-# versions pinned in reproduce/renv.lock from CRAN, (3) build and install
+# versions pinned in reproduce/renv.lock from a dated CRAN snapshot (Posit
+# Public Package Manager, 2026-11-10), (3) build and install
 # riskutility from this checkout into that library, (4) run
 # health_twin_demo.R, which prints the per-person ledger and writes
-# reproduce/output/ledger.csv. Needs R >= 4.1 and internet access to CRAN;
+# reproduce/output/ledger.csv. Needs R >= 4.1 and internet access to the snapshot;
 # no paid licence. The lockfile was written with R 4.5.2.
 
 args <- commandArgs(trailingOnly = FALSE)
@@ -23,7 +24,9 @@ if (length(script) != 1L) {
 repro_dir <- normalizePath(dirname(script))
 repo_dir <- dirname(repro_dir)
 setwd(repro_dir)
-options(repos = c(CRAN = "https://cloud.r-project.org"))
+# Dated CRAN snapshot: the pinned versions stay installable as binaries after
+# CRAN has moved on to newer versions.
+options(repos = c(CRAN = "https://packagemanager.posit.co/cran/2026-11-10"))
 
 t0 <- Sys.time()
 

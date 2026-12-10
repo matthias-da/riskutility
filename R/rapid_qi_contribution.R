@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Matthias Templ and riskutility contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
 #' Risk Contribution of Quasi-Identifiers to RAPID
 #'
 #' Quantifies how much each quasi-identifier contributes to the RAPID
