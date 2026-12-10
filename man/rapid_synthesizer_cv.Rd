@@ -39,7 +39,13 @@ rapid_synthesizer_cv(
 
 \method{plot}{rapid_cv}(x, ...)
 
-\method{as.data.frame}{rapid_cv}(x, row.names = NULL, optional = FALSE, ...)
+\method{as.data.frame}{rapid_cv}(
+  x,
+  row.names = NULL,
+  optional = FALSE,
+  what = c("folds", "records"),
+  ...
+)
 }
 \arguments{
 \item{X}{A data frame of original (confidential) records. A
@@ -76,8 +82,8 @@ removed before the folds are drawn, with a warning.}
 
 \item{repeats}{Number of repetitions of the cross-validation, a whole number
 of at least 1 (default 1). Each repetition draws new folds. With
-\code{repeats > 1} the table \code{folds} has the column
-\code{repetition}, and the statistics run over the folds of all
+\code{repeats > 1}, or under \code{paired = TRUE}, the table \code{folds}
+has the column \code{repetition}, and the statistics run over the folds of all
 repetitions.}
 
 \item{seed}{Optional random seed. There is no default. With a seed, the
@@ -111,6 +117,8 @@ holds the per-fold table \code{folds} and the fold objects \code{fits}.}
 \item{digits}{number of decimal places}
 
 \item{row.names, optional}{not used}
+
+\item{what}{\code{"folds"} (default) or \code{"records"}}
 }
 \value{
 An object of class \code{"rapid_cv"} with components:
@@ -119,8 +127,8 @@ An object of class \code{"rapid_cv"} with components:
 \code{n} (records of the test split), \code{rapid},
 \code{chance}, \code{excess}, the model metrics and the
 \code{threshold} of the fold (it differs between folds under
-\code{threshold_rule = "permutation"}). With \code{repeats > 1} it
-starts with the column \code{repetition}. Under \code{paired = TRUE}
+\code{threshold_rule = "permutation"}). With \code{repeats > 1}
+or \code{paired = TRUE} it starts with the column \code{repetition}. Under \code{paired = TRUE}
 the values belong to the left-out records (the holdout of the fold),
 and the column \code{rapid_in} holds RAPID on the training records.}
 \item{fits}{List of the \code{rapid} objects of the folds.}
@@ -140,7 +148,7 @@ the rule, the attacker model and its settings line, all taken from the
 first fold.}
 \item{settings}{List of the settings: \code{k}, \code{cv_type},
 \code{stratified}, \code{is_categorical}, \code{n_original},
-\code{target_var}, \code{key_vars}.}
+\code{target_var}, \code{key_vars}, \code{paired}, \code{repeats}.}
 }
 Under \code{paired = TRUE} the object has in addition:
 \describe{
@@ -154,6 +162,17 @@ rule), \code{d_flag = flag_in - flag_out} and \code{d_score = score_in -
 \item{rapid_in, rapid_out}{\code{mean(flag_in)} and \code{mean(flag_out)}.}
 \item{release_specific}{\code{rapid_in - rapid_out}, the participation
 effect on the flags.}
+\item{release_specific_se, release_specific_ci}{The standard error
+\code{sd(records$d_flag) / sqrt(nrow(records))} and the interval
+\code{release_specific} \eqn{\pm} \code{qnorm(0.975)} standard errors.}
+\item{release_specific_p}{One-sided Wald p-value of
+\code{release_specific > 0}; \code{NA} when the standard error is 0.}
+\item{release_specific_p_perm}{p-value of the permutation test of
+\code{release_specific > 0}, with the attributes \code{n_perm} (the
+number of permutations or draws) and \code{exact}.}
+\item{release_specific_normalized}{\code{(rapid_in - rapid_out) / (1 -
+    rapid_out)}, the form of Anonymeter's risk; \code{NA} when
+\code{rapid_out} is 1.}
 \item{release_specific_score}{\code{mean(d_score)}, the participation
 effect on the scores (\code{NA} unless the rule is a gain rule).}
 \item{repeats}{Data frame with one row per repetition: \code{repetition},
@@ -175,7 +194,9 @@ invisibly. \code{summary()} returns an object of class
 \code{"summary.rapid_cv"} with the statistics over the folds and the fold
 table. \code{plot()} draws RAPID and the chance level by fold with the mean
 and its interval and returns the ggplot object, invisibly.
-\code{as.data.frame()} returns \code{folds}.
+\code{as.data.frame()} returns \code{folds}, or with \code{what =
+"records"} the per-record table of a paired result (an error for an unpaired
+one).
 }
 \description{
 Answers the question how much a synthesis method lets an attacker infer
@@ -221,8 +242,28 @@ quasi-identifiers}{There is nothing to infer: \code{rapid_out} (and
 \code{rapid}) is about 0, while \code{release_specific} stays large.
 The unpaired cross-validation sees only the first number.}
 }
-The folds share the original data and the repetitions share the records, so
-no interval is given for these values.
+
+The participation effect comes with a standard error, a Wald interval and
+two tests. The standard error is \eqn{s_d / \sqrt{n}}{sd(d_flag) /
+sqrt(n)}, where \eqn{s_d} is the standard deviation of the per-record
+difference \code{d_flag}; the interval is the effect \eqn{\pm 1.96} standard
+errors, and the Wald p-value is one-sided for \code{release_specific > 0}.
+The records of a fold share the synthetic data and the attacker, and the
+repetitions share the records, so the interval and the Wald p-value are a
+rough guide, as the fold interval is. The permutation test assumes that
+under the null it does not matter in which fit a fold was held out. It
+permutes, in every repetition, which fit counts as the one that held a fold
+out, so it keeps the records of a fold together. With one repetition its
+smallest p-value is \code{1 / factorial(k)}. It enumerates all
+permutations when \code{factorial(k)^repeats} is at most 10000, and else
+draws 9999 random ones from the current random-number state, so with
+\code{seed = NULL} the p-value varies between calls. \code{release_specific_normalized}
+is \code{(rapid_in - rapid_out) / (1 - rapid_out)}, the form of the risk of
+Anonymeter (Giomi et al. 2023).
+
+With \code{repeats > 1} and \code{paired = FALSE} the fold interval uses
+\code{k * repeats} fold values that reuse the same records. Repetitions make
+it narrower without adding independent information.
 }
 
 \examples{

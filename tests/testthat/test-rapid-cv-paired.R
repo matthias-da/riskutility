@@ -63,3 +63,80 @@ test_that("paired cross-validation works for a categorical target and checks its
   expect_error(rapid_synthesizer_cv(d, copy_release, qi, "y", paired = TRUE,
                                     baseline_data = d), class = "rapid_error_input")
 })
+
+test_that("the participation effect comes with standard error, interval and p-value", {
+  set.seed(11)
+  d <- data.frame(x1 = rnorm(150), x2 = rnorm(150), y = 75 + 10 * rnorm(150))
+  res <- rapid_synthesizer_cv(d, copy_release, qi, "y", k = 5, paired = TRUE,
+                              model_type = "lookup", num_band_scale = "normal", seed = 1)
+  expect_equal(res$release_specific_se, sd(res$records$d_flag) / sqrt(150))
+  expect_equal(res$release_specific_ci,
+               res$release_specific + c(-1, 1) * qnorm(0.975) * res$release_specific_se)
+  expect_lt(res$release_specific_p, 0.001)
+  expect_equal(as.numeric(res$release_specific_p_perm), 1 / 120)
+  expect_true(attr(res$release_specific_p_perm, "exact"))
+  expect_equal(res$release_specific_normalized,
+               (res$rapid_in - res$rapid_out) / (1 - res$rapid_out))
+  out <- capture.output(print(res))
+  expect_true(any(grepl("Inference (holdout)", out, fixed = TRUE)))
+  expect_true(any(grepl("Participation effect", out, fixed = TRUE)))
+  expect_s3_class(summary(res), "summary.rapid_cv")
+  expect_equal(nrow(as.data.frame(res, what = "records")), 150)
+  expect_equal(nrow(as.data.frame(res)), 5)
+})
+
+test_that("the permutation test permutes which fit is the held-out one", {
+  m <- matrix(30, 5, 5)
+  diag(m) <- 0                                  # flagged in every fit but the held-out one
+  p <- .rapid_cv_perm_p(list(m), n = 150)
+  expect_true(p$exact)
+  expect_equal(p$n_perm, 120)
+  expect_equal(p$p, 1 / 120)
+  expect_equal(.rapid_cv_perm_p(list(matrix(12, 5, 5)), n = 150)$p, 1)
+  rev_m <- matrix(0, 5, 5)
+  diag(rev_m) <- 30                             # flagged only when held out
+  expect_equal(.rapid_cv_perm_p(list(rev_m), n = 150)$p, 1)
+  set.seed(1)
+  mc <- .rapid_cv_perm_p(list(m, m, m, m), n = 150)
+  expect_false(mc$exact)
+  expect_equal(mc$n_perm, 9999)
+  expect_equal(mc$p, 1 / 10000)
+})
+
+test_that("records are refused for an unpaired result", {
+  d <- sim_numeric(120, seed = 1)
+  u <- rapid_synthesizer_cv(d, copy_release, qi, "y", k = 4, model_type = "lm", seed = 3)
+  expect_error(as.data.frame(u, what = "records"), class = "rapid_error_input")
+  expect_false(any(grepl("Participation effect", capture.output(print(u)), fixed = TRUE)))
+})
+
+test_that("the column repetition and the settings follow paired, not repeats", {
+  d <- sim_numeric(120, seed = 1)
+  p1 <- rapid_synthesizer_cv(d, copy_release, qi, "y", k = 4, paired = TRUE,
+                             model_type = "lm", seed = 3)
+  expect_true("repetition" %in% names(p1$folds))
+  expect_true(p1$settings$paired)
+  expect_equal(p1$settings$repeats, 1)
+  u1 <- rapid_synthesizer_cv(d, copy_release, qi, "y", k = 4, repeats = 1,
+                             model_type = "lm", seed = 3)
+  expect_false("repetition" %in% names(u1$folds))
+  expect_false(u1$settings$paired)
+  u2 <- rapid_synthesizer_cv(d, copy_release, qi, "y", k = 4, repeats = 2,
+                             model_type = "lm", seed = 3)
+  expect_equal(u2$settings$repeats, 2)
+  expect_true(any(grepl("2 repetitions", format(u2), fixed = TRUE)))
+  expect_false(any(grepl("repetitions", format(p1), fixed = TRUE)))
+})
+
+test_that("the fold metrics of the paired path equal those of the unpaired path", {
+  d <- sim_numeric(120, seed = 1)
+  p <- rapid_synthesizer_cv(d, copy_release, qi, "y", k = 4, paired = TRUE,
+                            model_type = "lm", seed = 3)
+  u <- rapid_synthesizer_cv(d, copy_release, qi, "y", k = 4, model_type = "lm", seed = 3)
+  # rapid, chance and excess differ by design: the paired baseline is all of X and the
+  # permutations draw from a different stream; the model metrics must agree
+  metrics <- setdiff(names(u$folds), c("fold", "repetition", "n", "rapid", "chance", "excess",
+                                       "rapid_in", "threshold"))
+  expect_true(all(c("mae", "rmse") %in% metrics))
+  expect_equal(p$folds[metrics], u$folds[metrics])
+})

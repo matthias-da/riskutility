@@ -43,8 +43,28 @@
 #'     \code{rapid}) is about 0, while \code{release_specific} stays large.
 #'     The unpaired cross-validation sees only the first number.}
 #' }
-#' The folds share the original data and the repetitions share the records, so
-#' no interval is given for these values.
+#'
+#' The participation effect comes with a standard error, a Wald interval and
+#' two tests. The standard error is \eqn{s_d / \sqrt{n}}{sd(d_flag) /
+#' sqrt(n)}, where \eqn{s_d} is the standard deviation of the per-record
+#' difference \code{d_flag}; the interval is the effect \eqn{\pm 1.96} standard
+#' errors, and the Wald p-value is one-sided for \code{release_specific > 0}.
+#' The records of a fold share the synthetic data and the attacker, and the
+#' repetitions share the records, so the interval and the Wald p-value are a
+#' rough guide, as the fold interval is. The permutation test assumes that
+#' under the null it does not matter in which fit a fold was held out. It
+#' permutes, in every repetition, which fit counts as the one that held a fold
+#' out, so it keeps the records of a fold together. With one repetition its
+#' smallest p-value is \code{1 / factorial(k)}. It enumerates all
+#' permutations when \code{factorial(k)^repeats} is at most 10000, and else
+#' draws 9999 random ones from the current random-number state, so with
+#' \code{seed = NULL} the p-value varies between calls. \code{release_specific_normalized}
+#' is \code{(rapid_in - rapid_out) / (1 - rapid_out)}, the form of the risk of
+#' Anonymeter (Giomi et al. 2023).
+#'
+#' With \code{repeats > 1} and \code{paired = FALSE} the fold interval uses
+#' \code{k * repeats} fold values that reuse the same records. Repetitions make
+#' it narrower without adding independent information.
 #'
 #' @param X A data frame of original (confidential) records. A
 #'   \code{synth_pair} is not accepted, because the synthetic data of each
@@ -73,8 +93,8 @@
 #'   removed before the folds are drawn, with a warning.
 #' @param repeats Number of repetitions of the cross-validation, a whole number
 #'   of at least 1 (default 1). Each repetition draws new folds. With
-#'   \code{repeats > 1} the table \code{folds} has the column
-#'   \code{repetition}, and the statistics run over the folds of all
+#'   \code{repeats > 1}, or under \code{paired = TRUE}, the table \code{folds}
+#'   has the column \code{repetition}, and the statistics run over the folds of all
 #'   repetitions.
 #' @param seed Optional random seed. There is no default. With a seed, the
 #'   folds are drawn from it and the synthesizer of fold \eqn{i} of repetition
@@ -105,8 +125,8 @@
 #'     \code{n} (records of the test split), \code{rapid},
 #'     \code{chance}, \code{excess}, the model metrics and the
 #'     \code{threshold} of the fold (it differs between folds under
-#'     \code{threshold_rule = "permutation"}). With \code{repeats > 1} it
-#'     starts with the column \code{repetition}. Under \code{paired = TRUE}
+#'     \code{threshold_rule = "permutation"}). With \code{repeats > 1}
+#'     or \code{paired = TRUE} it starts with the column \code{repetition}. Under \code{paired = TRUE}
 #'     the values belong to the left-out records (the holdout of the fold),
 #'     and the column \code{rapid_in} holds RAPID on the training records.}
 #'   \item{fits}{List of the \code{rapid} objects of the folds.}
@@ -126,7 +146,7 @@
 #'     first fold.}
 #'   \item{settings}{List of the settings: \code{k}, \code{cv_type},
 #'     \code{stratified}, \code{is_categorical}, \code{n_original},
-#'     \code{target_var}, \code{key_vars}.}
+#'     \code{target_var}, \code{key_vars}, \code{paired}, \code{repeats}.}
 #' }
 #' Under \code{paired = TRUE} the object has in addition:
 #' \describe{
@@ -140,6 +160,17 @@
 #'   \item{rapid_in, rapid_out}{\code{mean(flag_in)} and \code{mean(flag_out)}.}
 #'   \item{release_specific}{\code{rapid_in - rapid_out}, the participation
 #'     effect on the flags.}
+#'   \item{release_specific_se, release_specific_ci}{The standard error
+#'     \code{sd(records$d_flag) / sqrt(nrow(records))} and the interval
+#'     \code{release_specific} \eqn{\pm} \code{qnorm(0.975)} standard errors.}
+#'   \item{release_specific_p}{One-sided Wald p-value of
+#'     \code{release_specific > 0}; \code{NA} when the standard error is 0.}
+#'   \item{release_specific_p_perm}{p-value of the permutation test of
+#'     \code{release_specific > 0}, with the attributes \code{n_perm} (the
+#'     number of permutations or draws) and \code{exact}.}
+#'   \item{release_specific_normalized}{\code{(rapid_in - rapid_out) / (1 -
+#'     rapid_out)}, the form of Anonymeter's risk; \code{NA} when
+#'     \code{rapid_out} is 1.}
 #'   \item{release_specific_score}{\code{mean(d_score)}, the participation
 #'     effect on the scores (\code{NA} unless the rule is a gain rule).}
 #'   \item{repeats}{Data frame with one row per repetition: \code{repetition},
@@ -161,7 +192,9 @@
 #' \code{"summary.rapid_cv"} with the statistics over the folds and the fold
 #' table. \code{plot()} draws RAPID and the chance level by fold with the mean
 #' and its interval and returns the ggplot object, invisibly.
-#' \code{as.data.frame()} returns \code{folds}.
+#' \code{as.data.frame()} returns \code{folds}, or with \code{what =
+#' "records"} the per-record table of a paired result (an error for an unpaired
+#' one).
 #'
 #' @references
 #' Templ, M., Thees, O. and Müller, R. (2026). RAPID: Risk of Attribute
@@ -275,7 +308,7 @@ rapid_synthesizer_cv <- function(X,
   }
   # Under paired = TRUE the records rapid() would drop are removed first, so
   # that every fit scores exactly the records it is given
-  rows <- if (paired) .rapid_cv_rows(X, target_var, dots$na_strategy) else seq_len(nrow(X))
+  rows <- if (paired) .rapid_cv_rows(X, target_var, dots[["na_strategy"]]) else seq_len(nrow(X))
   if (!is.numeric(k) || length(k) != 1 || is.na(k) || k < 2 || length(rows) < k) {
     .rapid_abort("'k' must be a single number of at least 2 and at most the number of rows.",
                  "input")
@@ -393,7 +426,7 @@ rapid_synthesizer_cv <- function(X,
   fold_df <- do.call(rbind, lapply(seq_along(fits), function(i) {
     v <- .rapid_cv_fold_values(fits[[i]])
     cols <- c(
-      if (repeats > 1) list(repetition = fold_ids[[i]][["repetition"]]),
+      if (paired || repeats > 1) list(repetition = fold_ids[[i]][["repetition"]]),
       list(fold = fold_ids[[i]][["fold"]], n = v$n, rapid = v$rapid, chance = v$chance,
            excess = v$excess),
       if (paired) list(rapid_in = fits[[i]]$rapid),
@@ -439,6 +472,8 @@ rapid_synthesizer_cv <- function(X,
       k = k,
       cv_type = "synthesizer",
       stratified = stratified,
+      paired = paired,
+      repeats = repeats,
       is_categorical = is_categorical,
       n_original = nrow(X),
       target_var = target_var,
@@ -540,13 +575,76 @@ rapid_synthesizer_cv <- function(X,
   }))
   rapid_in <- mean(records$flag_in)
   rapid_out <- mean(records$flag_out)
+  effect <- rapid_in - rapid_out
+  se <- stats::sd(records$d_flag) / sqrt(n)
+  perm <- .rapid_cv_perm_p(flag_sums, n)
+  p_perm <- perm$p
+  attr(p_perm, "n_perm") <- perm$n_perm
+  attr(p_perm, "exact") <- perm$exact
   list(records = records,
        rapid_in = rapid_in,
        rapid_out = rapid_out,
-       release_specific = rapid_in - rapid_out,
+       release_specific = effect,
+       release_specific_se = se,
+       release_specific_ci = effect + c(-1, 1) * stats::qnorm(0.975) * se,
+       release_specific_p = if (isTRUE(se > 0)) {
+         stats::pnorm(effect / se, lower.tail = FALSE)
+       } else {
+         NA_real_
+       },
+       release_specific_p_perm = p_perm,
+       release_specific_normalized = if (rapid_out < 1) {
+         (rapid_in - rapid_out) / (1 - rapid_out)
+       } else {
+         NA_real_
+       },
        release_specific_score = mean(records$d_score),
        repeats = per_repetition,
        flag_sums = flag_sums)
+}
+
+#' All permutations of 1:k, one per row
+#' @noRd
+.rapid_cv_all_perms <- function(k) {
+  if (k == 1) return(matrix(1L, 1, 1))
+  sub <- .rapid_cv_all_perms(k - 1)
+  do.call(rbind, lapply(seq_len(k), function(first) {
+    cbind(first, ifelse(sub >= first, sub + 1L, sub))
+  }))
+}
+
+#' Permutation test of the participation effect
+#'
+#' Under the null it does not matter in which fit a fold was held out. The
+#' statistic `D(pi) = sum_r (T_r - k * sum_g M_r[g, pi_r(g)]) / ((k - 1) n B)`
+#' is the participation effect when the fit of fold `g` is the one that held
+#' it out (the identity). It is computed for every permutation of the fits per
+#' repetition when there are at most `max_exact` of them, else for `n_draws`
+#' random ones. Draws from the current random-number state, sets no seed.
+#' @param flag_sums List of `k x k` matrices, one per repetition.
+#' @param n Number of records.
+#' @return `list(p, n_perm, exact)`.
+#' @noRd
+.rapid_cv_perm_p <- function(flag_sums, n, max_exact = 10000, n_draws = 9999) {
+  k <- nrow(flag_sums[[1]])
+  B <- length(flag_sums)
+  total <- sum(vapply(flag_sums, sum, numeric(1)))
+  scale <- (k - 1) * n * B
+  stat <- function(s) (total - k * s) / scale
+  observed <- stat(sum(vapply(flag_sums, function(m) sum(diag(m)), numeric(1))))
+  if (factorial(k)^B <= max_exact) {
+    perms <- .rapid_cv_all_perms(k)
+    per_rep <- lapply(flag_sums, function(m) {
+      apply(perms, 1, function(pi) sum(m[cbind(seq_len(k), pi)]))
+    })
+    s <- Reduce(function(a, b) as.vector(outer(a, b, "+")), per_rep)
+    return(list(p = mean(stat(s) >= observed - 1e-12), n_perm = length(s), exact = TRUE))
+  }
+  s <- vapply(seq_len(n_draws), function(i) {
+    sum(vapply(flag_sums, function(m) sum(m[cbind(seq_len(k), sample.int(k))]), numeric(1)))
+  }, numeric(1))
+  list(p = (1 + sum(stat(s) >= observed - 1e-12)) / (1 + n_draws),
+       n_perm = n_draws, exact = FALSE)
 }
 
 
@@ -579,6 +677,11 @@ rapid_synthesizer_cv <- function(X,
 }
 
 
+.rapid_cv_format_p <- function(p) {
+  if (is.na(p)) return("NA")
+  if (p < 0.001) "<0.001" else formatC(p, digits = 3, format = "f")
+}
+
 #' @rdname rapid_synthesizer_cv
 #' @param x,object an object of class \code{"rapid_cv"}
 #' @param digits number of decimal places
@@ -586,12 +689,12 @@ rapid_synthesizer_cv <- function(X,
 format.rapid_cv <- function(x, digits = 3, ...) {
   f <- function(v) formatC(v, digits = digits, format = "f")
   s <- x$cv_summary
-  repetitions <- if (!is.null(x$folds$repetition)) max(x$folds$repetition) else 1
+  repetitions <- x$settings$repeats
   c(
     paste0("RAPID cross-validation of a synthesizer (", x$settings$k, " folds",
            if (repetitions > 1) paste0(", ", repetitions, " repetitions"),
            if (x$settings$stratified && x$settings$is_categorical) ", stratified",
-           if (!is.null(x$release_specific)) ", paired", ")"),
+           if (isTRUE(x$settings$paired)) ", paired", ")"),
     paste0("Target '", x$settings$target_var, "', attacker ", x$attacker),
     paste0("Rule: ", format(x$rule)),
     .rapid_cv_threshold_line(x, f),
@@ -601,9 +704,15 @@ format.rapid_cv <- function(x, digits = 3, ...) {
       paste0("Chance level: mean ", f(s$mean_chance), "; excess: mean ", f(s$mean_excess))
     },
     if (!is.null(x$release_specific)) {
-      paste0("Paired: RAPID inside the training data ", f(x$rapid_in), ", outside ",
-             f(x$rapid_out), "; participation effect (release_specific) ",
-             f(x$release_specific))
+      c(paste0("Paired: RAPID inside the training data ", f(x$rapid_in), ", outside ",
+               f(x$rapid_out), "; participation effect (release_specific) ",
+               f(x$release_specific)),
+        paste0("Inference (holdout): ", f(x$rapid_out)),
+        paste0("Participation effect: ", f(x$release_specific), " [", f(x$release_specific_ci[1]),
+               ", ", f(x$release_specific_ci[2]), "], p = ",
+               .rapid_cv_format_p(x$release_specific_p_perm), " (permutation), ",
+               .rapid_cv_format_p(x$release_specific_p), " (Wald)"),
+        paste0("On scores: ", f(x$release_specific_score)))
     },
     "Next: summary(), plot(), as.data.frame()"
   )
@@ -633,7 +742,21 @@ summary.rapid_cv <- function(object, ...) {
          key_vars = object$settings$key_vars),
     object$cv_summary[c("mean", "sd", "se", "median", "min", "max", "ci_lower", "ci_upper",
                         "mean_chance", "mean_excess")],
-    list(cv_summary = object$cv_summary, folds = object$folds)
+    list(cv_summary = object$cv_summary, folds = object$folds,
+         paired = isTRUE(object$settings$paired),
+         repeats_n = object$settings$repeats),
+    if (isTRUE(object$settings$paired)) {
+      list(participation = object[c("rapid_in", "rapid_out", "release_specific",
+                                    "release_specific_se", "release_specific_ci",
+                                    "release_specific_p", "release_specific_p_perm",
+                                    "release_specific_normalized", "release_specific_score")],
+           repeats = object$repeats,
+           sd_release_specific = if (nrow(object$repeats) > 1) {
+             stats::sd(object$repeats$release_specific)
+           } else {
+             NA_real_
+           })
+    }
   ), class = "summary.rapid_cv")
 }
 
@@ -668,6 +791,21 @@ format.summary.rapid_cv <- function(x, ...) {
         paste0("  Mean excess:       ", f(x$mean_excess)))
     },
     if (length(perf) > 0) c("Model performance:", perf),
+    if (x$paired) {
+      pa <- x$participation
+      c("Participation effect (paired):",
+        paste0("  Inside / outside: ", f(pa$rapid_in), " / ", f(pa$rapid_out)),
+        paste0("  Effect:  ", f(pa$release_specific), ", SE ", f(pa$release_specific_se),
+               ", 95% CI [", f(pa$release_specific_ci[1]), ", ", f(pa$release_specific_ci[2]),
+               "]"),
+        paste0("  p-value: ", .rapid_cv_format_p(pa$release_specific_p_perm), " (permutation), ",
+               .rapid_cv_format_p(pa$release_specific_p), " (Wald)"),
+        paste0("  Normalized (Anonymeter form): ", f(pa$release_specific_normalized)),
+        paste0("  On scores: ", f(pa$release_specific_score)),
+        paste0("Repetitions (", x$repeats_n, "):"),
+        paste0("  ", utils::capture.output(print(x$repeats, row.names = FALSE, digits = 4))),
+        paste0("  SD of release_specific over the repetitions: ", f(x$sd_release_specific)))
+    },
     "Folds:",
     paste0("  ", utils::capture.output(print(x$folds, row.names = FALSE, digits = 4)))
   )
@@ -709,7 +847,14 @@ plot.rapid_cv <- function(x, ...) {
 
 #' @rdname rapid_synthesizer_cv
 #' @param row.names,optional not used
+#' @param what \code{"folds"} (default) or \code{"records"}
 #' @export
-as.data.frame.rapid_cv <- function(x, row.names = NULL, optional = FALSE, ...) {
-  x$folds
+as.data.frame.rapid_cv <- function(x, row.names = NULL, optional = FALSE,
+                                   what = c("folds", "records"), ...) {
+  what <- .rapid_choice(what, c("folds", "records"), "what")
+  if (what == "folds") return(x$folds)
+  if (is.null(x$records)) {
+    .rapid_abort("The per-record table exists only for paired = TRUE.", "input")
+  }
+  x$records
 }
