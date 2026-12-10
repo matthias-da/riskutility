@@ -16,9 +16,10 @@ abstract: >
   categorical and a numeric sensitive variable with `rapid()`, and how to
   read the result: the chance level, the excess over it, tests and intervals,
   the choice of the threshold, holdout records, the choice of the attacker,
-  the contribution of each quasi-identifier and the cross-validation of a
-  synthesizer. A section on practice says how to read and report a result and
-  covers missing values, seeds and pitfalls. The last two sections list what
+  the contribution of each quasi-identifier, the cross-validation of a
+  synthesizer and the participation effect. A further section compares four types of band. A
+  section on practice says how to read and report a result and covers missing values, seeds and
+  pitfalls. The last two sections list what
   changed from riskutility 0.2.0 and how to reproduce the paper.
 output:
   rmarkdown::html_vignette:
@@ -336,6 +337,105 @@ plot(r_inc, which = 2)
 The baselines of income lie between `r f3(min(r_inc$baseline))` and
 `r f3(max(r_inc$baseline))`. A record in the center of the distribution needs a higher confidence
 to be at risk than a record with a rare income.
+
+# Band scales {#sec-scales}
+
+Is a band of 10 % a good yardstick? A band of ±10 % is narrow near an income of 20000 and wide near
+200000. For age the same rule gives a band of $\pm 7$ years at 70 and of $\pm 3$ years at 30.
+Another tolerance does not cure this, because it would have to differ for every variable. The band
+of [the numeric section](#sec-continuous) is one choice out of four. All four have the same form. A
+transformation $T$ maps the value to a scale, a band of fixed half width $w$ is laid around
+$T(y_i)$, and the inverse of $T$ maps the band back to values:
+$$B_i = [T^{-1}(T(y_i) - w),\; T^{-1}(T(y_i) + w)].$$
+The types differ in the scale on which the band has the same width everywhere.
+
+| Band type | `rapid()` call | Question to the attacker | Advantages | Limits |
+|-----------|----------------|--------------------------|------------|--------|
+| Absolute | `num_error_metric = "absolute"`, `num_epsilon` in units of the target | Within $\pm 5000$ of the true value? | Easy to explain. The data holder states the accuracy in the unit of the target. | Not comparable across variables. The band is generous for small values, so small values are flagged more often. |
+| Percentage | `num_error_metric = "symmetric"`, `num_epsilon = 0.1` (the default) | Within 10 % of the true value? | Relative accuracy, suits skewed variables such as income. | Needs positive values. Not comparable across variables. For age mostly high values are flagged. |
+| Rank | `num_band_scale = "rank"` | Within $\pm 5$ percentiles of the position among the original values? | Comparable across variables. The result does not change under a log transformation. | The band is narrow in the middle of the distribution and wide at its ends, so extremes are flagged more often. No unit. |
+| Normal score | `num_band_scale = "normal"` | Within $\pm h$ standard deviations after mapping the positions to normal scores? | Comparable across variables. Even over the distribution. Picks the matching scale by itself. | No unit, so report the band in original units too. The share at risk can rise in a step when all records are equally uncertain. Harder to explain. |
+
+The rank scale maps $y$ to its position $\hat F(y)$ in the distribution of the original values.
+The normal-score scale maps it to $\Phi^{-1}(\hat F(y))$, where $\Phi^{-1}$ is the quantile
+function of the standard normal distribution. The half width is `num_band_width`. The defaults are
+0.05 for the rank scale and $\sqrt{2}\,\Phi^{-1}(0.55) \approx 0.178$ for the normal-score scale.
+Both give a mean baseline of about 10 %, which is the level of a blind guess. Under `"rank"` and
+`"normal"` the arguments `num_error_metric`, `num_epsilon`, `num_epsilon_type` and `num_delta` are
+ignored. The default scale is still `"value"`. Two limits apply to all four types. The bounds are
+read from the original data, so the band depends on them. For a small number of records the
+positions are coarse and the result is unstable.
+
+One call per type, with the linear attacker of the running example:
+
+```{r scales}
+fit_scale <- function(...) {
+  rapid(orig, syn, key_vars = kv, target_var = "income", model_type = "lm", seed = 1, ...)
+}
+r_abs  <- fit_scale(num_error_metric = "absolute", num_epsilon = 5000)
+r_pct  <- fit_scale()
+r_rank <- fit_scale(num_band_scale = "rank")
+r_norm <- fit_scale(num_band_scale = "normal")
+scales <- list(absolute = r_abs, percentage = r_pct, rank = r_rank, normal = r_norm)
+data.frame(band = names(scales),
+           rapid = sapply(scales, function(r) r$rapid),
+           chance = sapply(scales, function(r) r$chance),
+           excess = sapply(scales, function(r) r$excess),
+           row.names = NULL)
+```
+
+The four types answer four different questions, so their RAPID values are not comparable. The
+band that a type puts around a record is in original units. `summary()` gives it at the 10th, 50th
+and 90th percentile of the original values, in the element `band_width` (columns `position`,
+`value`, `lo` and `hi`):
+
+```{r band-width}
+summary(r_norm)$band_width
+```
+
+At the median income of `r f0(summary(r_norm)$band_width$value[2])` the normal-score band runs
+from `r f0(summary(r_norm)$band_width$lo[2])` to `r f0(summary(r_norm)$band_width$hi[2])`. The
+widths of all four types show the limits of the table:
+
+```{r band-compare}
+width_of <- function(r) {
+  bw <- summary(r)$band_width
+  setNames(round(bw$hi - bw$lo), bw$position)
+}
+sapply(scales, width_of)
+```
+
+The absolute band is `r f0(width_of(r_abs)[1])` wide everywhere. The percentage band grows from
+`r f0(width_of(r_pct)[1])` at P10 to `r f0(width_of(r_pct)[3])` at P90. The rank band is the narrowest
+at the median, `r f0(width_of(r_rank)[2])`, and widest at P90, `r f0(width_of(r_rank)[3])`. The
+normal-score band grows with the value as well, from `r f0(width_of(r_norm)[1])` at P10 to
+`r f0(width_of(r_norm)[3])` at P90.
+
+The normal-score band has a further limit. When all records are equally uncertain, the share at
+risk does not grow smoothly with the width. It stays near zero and then climbs within a short
+range of widths. A single width can then be misleading. `rapid_width_curve()` scores the stored
+attack again at a grid of widths, without refitting the model, and `plot()` draws RAPID and the
+chance level against the width:
+
+```{r width-curve, fig.cap = "RAPID (solid) and chance level (dotted) of the linear attacker over the half width of the normal-score band."}
+wc <- rapid_width_curve(r_norm, seed = 1)
+plot(wc)
+```
+
+```{r width-values, include = FALSE}
+at_width <- function(w) wc$rapid[which.min(abs(wc$width - w))]
+```
+
+RAPID is `r f3(at_width(0.1))` at a width of 0.10, `r f3(at_width(0.2))` at 0.20 and
+`r f3(at_width(0.3))` at 0.30. The default width of 0.178 lies inside the climb. The curve shows
+how much a result depends on this choice, and the chance level in the same plot tells how much of
+the share at risk is chance. The default grid is `seq(0.05, 0.6, by = 0.05)` for the normal-score
+scale. The threshold stays fixed along the curve.
+
+`baseline_data` sets the original values that define the baseline, the band bounds and the
+permutations. By default it is the data `X` that are scored. The argument matters when `X` is a
+subset, for example a holdout, and the band should still refer to the whole original data
+([the section on the participation effect](#sec-inference) uses it).
 
 # Why the point rule misleads {#sec-point}
 
@@ -752,6 +852,112 @@ synthesizer has not seen, so they measure the inference that the method transmit
 holdout in [the section on the holdout](#sec-holdout). Once a method is chosen, compute RAPID on
 the final release.
 
+# Inference and participation effect {#sec-inference}
+
+What does a share of records at risk say? RAPID under the marginal baseline counts records for
+which the attacker infers the value clearly better than the marginal distribution allows. This is
+inferential disclosure. It includes what the release conveys about the population, which holds for
+persons who are not in the data in the same way. A release that is faithful to the population
+raises RAPID for this reason. The part that depends on whether a record went into the
+release is smaller. It is the participation effect, `release_specific`, the difference between
+RAPID on the records used for the release and RAPID on records that were not
+([the holdout section](#sec-holdout)).
+
+`rapid_synthesizer_cv()` with `paired = TRUE` measures both. In each fold the synthesizer is trained
+on the other folds. The attacker fitted on that release scores the left-out records and the training
+records, and all original records define the baseline (`baseline_data`). With `repeats` repetitions
+each record is scored `repeats` times outside and `repeats * (k - 1)` times inside. Here the
+parametric synthesizer of [the cross-validation section](#sec-cv) is cross-validated five times.
+More repetitions tighten the interval, and each costs a full cross-validation.
+
+```{r cv-paired}
+cv_p <- rapid_synthesizer_cv(orig[, c(kv, "income")], synthesizer = parametric_syn,
+                             key_vars = kv, target_var = "income",
+                             model_type = "lm", paired = TRUE, repeats = 5, seed = 1)
+cv_p
+```
+
+`rapid_out` is the inference, the RAPID on records outside the training data of the fit:
+`r f3(cv_p$rapid_out)`. `rapid_in` is the RAPID on records inside it: `r f3(cv_p$rapid_in)`. Their
+difference is `release_specific`, `r f3(cv_p$release_specific)`, with a standard error of
+`r f3(cv_p$release_specific_se)` and a Wald interval from `r f3(cv_p$release_specific_ci[1])` to
+`r f3(cv_p$release_specific_ci[2])`. Two p-values test `release_specific > 0`, the Wald value
+`r signif(cv_p$release_specific_p, 2)` and the value of a permutation test,
+`r signif(cv_p$release_specific_p_perm, 2)`. The effect is small. The synthesizer is estimated
+from the training records, so a trace of them is no surprise, and its size matters more than the
+p-value. The records of a fold share the release and the
+attacker, so the Wald interval is a rough guide. The permutation test permutes, within every
+repetition, which fit counts as the one that held a fold out, and it keeps the records of a fold
+together. With one repetition its smallest possible p-value is $1/k!$, which is
+`r signif(1 / factorial(5), 2)` for five folds. A small p-value needs repetitions. The
+per-repetition values and the per-record table are in `cv_p$repeats` and
+`as.data.frame(cv_p, what = "records")`, and `as.data.frame(cv_p, what = "folds")` gives the
+fold table.
+
+A synthesizer that copies its training records shows a very different pattern. The lookup
+attacker reads the released record with the same quasi-identifiers. This is the worst case of
+[the suite section](#sec-suite):
+
+```{r cv-copy}
+copy_syn <- function(data, seed = NULL) data
+cv_c <- rapid_synthesizer_cv(orig[, c(kv, "income")], synthesizer = copy_syn,
+                             key_vars = kv, target_var = "income",
+                             model_type = "lookup", paired = TRUE, repeats = 5, seed = 1)
+cv_c
+```
+
+The copy gives `r f3(cv_c$rapid_in)` inside and `r f3(cv_c$rapid_out)` outside. The participation
+effect is `r f3(cv_c$release_specific)`. The outside value is not small, because the
+quasi-identifiers inform about income for any person. This is the inference part. The participation
+effect is the trace of the copy.
+
+The Anonymeter tool of @giomi2023anonymeter compares the success of an attack on the training
+records with its success on a control set of records that were not used. RAPID on the records
+outside the training data plays the role of the control set. `release_specific_normalized`,
+$(\mathrm{RAPID}_{in} - \mathrm{RAPID}_{out}) / (1 - \mathrm{RAPID}_{out})$, has the form of the
+risk of that tool: the share of the room above the control rate that the attack fills. For the
+copy it is `r f3(cv_c$release_specific_normalized)`, for the parametric synthesizer
+`r f3(cv_p$release_specific_normalized)`.
+
+The attacker matters for both numbers. For a forest, `tune_node_size = TRUE` lets the attacker
+choose `min.node.size` out of 1, 3, 5, 10 and 20 by the out-of-bag error on the synthetic data. This
+uses only the data available to the attacker. The attacker line of the print then ends with `(chosen
+out of bag)`. The option applies to the forest (`model_type = "rf"`) and is ignored, with a warning,
+by other attackers.
+
+```{r tune}
+r_tuned <- rapid(orig, syn, key_vars = kv, target_var = "income", model_type = "rf",
+                 tune_node_size = TRUE, seed = 1)
+r_tuned
+```
+
+The worst case over attackers is the maximum over the suite of [the suite section](#sec-suite). A
+statement about the participation effect holds for the attackers that were tried, and the lookup
+attacker (`model_type = "lookup"`) reads off copied records.
+
+Is there an upper bound for the inference part? Take the original records as the release. An
+attacker trained on 300 original records and applied to 100 other original records shows how much
+the population itself conveys through the quasi-identifiers. The baseline comes from all original
+records (`baseline_data = orig`), as in the cross-validation above.
+
+```{r ceiling}
+ceiling_fit <- rapid(X = holdout, Y = released, key_vars = kv, target_var = "income",
+                     model_type = "lm", baseline_data = orig, seed = 1)
+ceiling_fit
+```
+
+RAPID is `r f3(ceiling_fit$rapid)` against a chance level of `r f3(ceiling_fit$chance)`. It rests
+on `r nobs(ceiling_fit)` records and is noisy. It is close to `rapid_out` of the cross-validation,
+`r f3(cv_p$rapid_out)`. In this example the parametric synthesizer conveys about as much about the
+population as the original records do.
+
+How should the numbers be read? Report `rapid_out` and the participation effect separately, each
+with its chance level. A threshold of 0.3 is no benchmark. It is the default cutoff `num_tau` on
+the gain of a single record, and no value of RAPID is safe or unsafe by itself. RAPID is read
+against its chance level, and the participation effect against zero. A release can have a large
+`rapid_out` and a participation effect of about zero. Then it conveys what holds for the
+population and nothing specific to its records.
+
 # Your own attacker {#sec-learner}
 
 What if the attacker you want to declare is not among the built-in ones? `rapid_learner()` builds
@@ -974,6 +1180,7 @@ rapid(orig, syn, key_vars = kv, target_var = "income", model_type = "cart",
 
 The attacker line shows that the tree is not pruned. With these settings the results for the
 linear model and the tree agree with those of the RAPID package. The results for the forest and
-gradient boosting agree up to the random draws of the two implementations.
+gradient boosting agree up to the random draws of the two implementations. The band is the one
+of the default scale, `num_band_scale = "value"`.
 
 # References {-}

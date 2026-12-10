@@ -13,7 +13,10 @@ rapid_width_curve(x, widths = NULL, seed = NULL)
 \method{plot}{rapid_width_curve}(x, ...)
 }
 \arguments{
-\item{x}{an object of class \code{"rapid_width_curve"}}
+\item{x}{for \code{rapid_width_curve()}, an object of class \code{"rapid"}
+for a numeric target with the band rule, fitted with
+\code{store_predictions = TRUE}. For the \code{print()} and \code{plot()}
+methods, the result of \code{rapid_width_curve()}.}
 
 \item{widths}{numeric vector of band widths. The default grid is
 \code{seq(0.05, 0.6, by = 0.05)} on the normal-score scale,

@@ -172,6 +172,26 @@ it. The section "Changes in 0.3.0" of `?rapid` lists these calls too.
   drop in the excess over it. Comes with `print()`, `summary()`, `as.data.frame()` and a
   `plot()` dot plot.
 
+* `num_band_scale` (`"value"`, `"rank"`, `"normal"`) sets the scale on which the tolerance band of
+  a numeric target has the same width everywhere, and `num_band_width` its half width (defaults
+  0.05 on the rank scale and about 0.178 on the normal-score scale, both with a mean baseline near
+  10 %). The default scale is `"value"`, the band of `num_error_metric` and `num_epsilon`.
+  `summary()` of a `rapid` object gives the band in original units at the 10th, 50th and 90th
+  percentile (`band_width`).
+* `rapid_width_curve()` scores the stored attack again over a grid of band widths, without
+  refitting the model, and has `print()` and `plot()` methods. The curve shows RAPID and its
+  chance level against the width.
+* `rapid(..., baseline_data = )` sets the original records that define the baseline, the band
+  bounds and the permutations.
+* `rapid_synthesizer_cv(paired = TRUE, repeats = )` repeats the cross-validation and scores the
+  training records of each fold as well. The result gives `rapid_in` and `rapid_out` and the
+  participation effect `release_specific` with its standard error, interval, a Wald p-value and
+  a permutation p-value, the Anonymeter form `release_specific_normalized`, the table `repeats`
+  and the per-record table `records`. `as.data.frame()` takes `what = c("folds", "records")`.
+* `rapid(..., tune_node_size = TRUE)` lets a forest choose `min.node.size` out of 1, 3, 5, 10 and
+  20 by the out-of-bag error on the synthetic data. The attacker line then ends with
+  `(chosen out of bag)`.
+
 ## Deprecated
 
 * `rapid(return_all_records = )` is ignored with a warning. The result always holds all records.

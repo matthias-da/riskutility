@@ -24,9 +24,9 @@
 #' @return A list of class `c("rapid_learner_<name>", "rapid_learner")` with
 #'   `name`, `args`, `requires` (packages), `targets` (supported target types),
 #'   `dists` (supported `num_dist` values), `options` (learner arguments it
-#'   understands: `"num_scale"`, `"prune"`, `"tune_node_size"`), `unseen_levels` (can it predict
-#'   a record with a factor level that the training data never contained) and
-#'   `note` (a line the print of a `rapid` object adds, or `NULL`).
+#'   understands: `"num_scale"`, `"prune"`, `"tune_node_size"`), `unseen_levels`
+#'   (can it predict a record with a factor level that the training data never
+#'   contained) and `note` (a line the print of a `rapid` object adds, or `NULL`).
 #' @noRd
 .rapid_learner <- function(model_type, user_args = list()) {
   if (inherits(model_type, "rapid_learner")) {

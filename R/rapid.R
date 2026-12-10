@@ -238,10 +238,10 @@
 #'   cart, \code{prune = FALSE} keeps the tree as grown. For rf,
 #'   \code{tune_node_size = TRUE} chooses \code{min.node.size} out of
 #'   \code{1, 3, 5, 10, 20} by the out-of-bag error on the synthetic data
-#'   (default \code{FALSE}; not together with \code{min.node.size}). The old argument names
-#'   \code{original_data}, \code{synthetic_data}, \code{quasi_identifiers} and
-#'   \code{sensitive_attribute} are accepted as aliases of the first four
-#'   arguments. A name within a typing error of an argument of \code{rapid()}
+#'   (default \code{FALSE}; not together with \code{min.node.size}). The old
+#'   argument names \code{original_data}, \code{synthetic_data},
+#'   \code{quasi_identifiers} and \code{sensitive_attribute} are accepted as
+#'   aliases of the first four arguments. A name within a typing error of an argument of \code{rapid()}
 #'   (for example \code{num_taus} or \code{nperm}) is an error of class
 #'   \code{"rapid_error_input"}. Every other unknown name is passed to the
 #'   model. \code{tau}, \code{epsilon}, \code{tolerance} and
@@ -596,7 +596,7 @@
 #' With \code{tune_node_size = TRUE} the forest is fitted once for each node
 #' size of \code{1, 3, 5, 10, 20} and the fit with the smallest out-of-bag
 #' error on the synthetic data is kept (the larger node size wins a tie). This is
-#' what an attacker can do with the data he has. All candidates start from one
+#' what an attacker can do with the data available to the attacker. All candidates start from one
 #' seed drawn from the random stream, so \code{set.seed()} or \code{seed} keeps
 #' the result reproducible. The argument is ignored by the other attackers, with
 #' a warning.

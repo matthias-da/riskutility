@@ -98,7 +98,11 @@ Each class follows the pattern:
    - Methods on `rapid`: `print`/`format` (attacker line), `summary`, `plot` (types 1-6; 1-3 ggplot for gain rules with permutation null and chance curve), `as.data.frame` (`at_risk_only`), `nobs`, `confint` (wilson default, wald, clopper-pearson, bootstrap), `update` (rescore without refit when only the rule changes), `predict` (needs `store_model = TRUE`)
    - Companions: `rapid_test()` (199 permutations, Wald test), `rapid_threshold_select()`, `rapid_qi_contribution()`, `rapid_synthesizer_cv()` (no default seed), `rapid_suite()` (worst case, default rf/cart/gbm/lookup), `rapid_learner()`; all take `X` first (data, `synth_pair` or `rapid` object) and accept the old argument names as aliases
    - `holdout =` scores unseen original records; `release_specific = rapid - holdout$rapid`
-   - Reproducing the paper / Oscar Thees' RAPID package: `num_dist = "grid"`, `num_scale = "identity"`, and for cart `prune = FALSE, cp = 0.01, minsplit = 20, minbucket = 7` (minsplit is needed: rpart derives 21 from minbucket 7)
+   - Band scales: `num_band_scale = "value"` (default; band of `num_error_metric`/`num_epsilon`), `"rank"` or `"normal"` with half width `num_band_width` (defaults 0.05 and `sqrt(2) * qnorm(0.55)`, both a blind-guess level near 10 %); the four band types of the vignette are absolute and percentage (both `"value"`), rank and normal score. Only `.rapid_band_bounds_scale()`, `.rapid_rule()` and the band rule helpers (`.rule_band()` in `R/rapid_score.R`) know the scales. `summary(x)$band_width` gives the band in original units at P10/P50/P90; `rapid_width_curve(x)` (`R/rapid_width_curve.R`, with `print`/`plot`) rescored over a grid of widths
+   - `rapid(..., baseline_data = )` sets the reference of baseline, band and permutations
+   - `rapid_synthesizer_cv(paired = TRUE, repeats = B)`: fields `rapid_in`, `rapid_out`, `release_specific` (participation effect, with `_score`, `_se`, `_ci`, `_p` Wald, `_p_perm` fold-level permutation test with attributes `n_perm` and `exact`, `_normalized` Anonymeter form), tables `repeats` and `records` (column `repetition`, not `repeat`); `as.data.frame(x, what = c("folds", "records"))`. With one repetition the smallest permutation p-value is `1/k!`
+   - `tune_node_size = TRUE` (rf only): `min.node.size` out of 1, 3, 5, 10, 20 by the out-of-bag error on the synthetic data; the attacker line ends with `(chosen out of bag)`
+   - Reproducing the paper / Oscar Thees' RAPID package: `num_band_scale = "value"`, `num_dist = "grid"`, `num_scale = "identity"`, and for cart `prune = FALSE, cp = 0.01, minsplit = 20, minbucket = 7` (minsplit is needed: rpart derives 21 from minbucket 7)
    - Errors and warnings via `.rapid_abort()` / `.rapid_warn()` with classes; no default seed anywhere
    - Vignette `vignettes/rapid.Rmd`; this is the canonical RAPID implementation, the research versions live in `~/workspace26/RAPID/` and `~/workspace26/RAPID_Dev/` (branch `numeric-band`)
 
@@ -189,8 +193,8 @@ rumap(original, synthetic,
 - `R/divergence.R` and `R/divergence2.R`: Entropy measures (KL, JS divergence)
 - `R/evaluation_stats.R`: Error metrics (MAE, MSE, RMSE, MAPE)
 - `R/propscore.R`: Propensity score utility
-- `R/rapid.R`: `rapid()` generic, methods and object assembly (~1060 lines). The rest of RAPID is split: `rapid_score.R` (rules), `rapid_models.R` (learners, distributions, `rapid_learner()`), `rapid_inputs.R` (data preparation, aliases, classed errors), `rapid_methods.R` (print/summary/confint/update/predict etc.), `rapid_plot.R`, `rapid_test.R`, `rapid_threshold_select.R`, `rapid_qi_contribution.R`, `rapid_synthesizer_cv.R`, `rapid_suite.R`
-- `vignettes/rapid.Rmd`: RAPID vignette (measure, chance level, testing, attackers, holdout, migration from 0.2.0)
+- `R/rapid.R`: `rapid()` generic, methods and object assembly (~1060 lines). The rest of RAPID is split: `rapid_score.R` (rules), `rapid_models.R` (learners, distributions, `rapid_learner()`), `rapid_inputs.R` (data preparation, aliases, classed errors), `rapid_methods.R` (print/summary/confint/update/predict etc.), `rapid_plot.R`, `rapid_test.R`, `rapid_threshold_select.R`, `rapid_qi_contribution.R`, `rapid_synthesizer_cv.R`, `rapid_suite.R`, `rapid_width_curve.R`
+- `vignettes/rapid.Rmd`: RAPID vignette (measure, band scales, chance level, testing, attackers, holdout, participation effect, migration from 0.2.0)
 - `R/dcap.R`, `R/tcap.R`: CAP-based attribution metrics
 - `R/dcr.R`, `R/nndr.R`, `R/ims.R`: Distance-based metrics
 - `R/recordLinkage.R`: Record linkage risk (~3385 lines; 8 methods, independent/bijective/OT matching, S3 dispatch, blocking, direction; shared risk back-end `.true_match_risk()`, PRAM `.pram_expected_risk()`)

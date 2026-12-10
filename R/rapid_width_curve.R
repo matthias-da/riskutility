@@ -16,8 +16,10 @@
 #' calibrated by permutation. The permutations of the chance level are drawn
 #' anew at each width, with the number \code{n_perm} of the object.
 #'
-#' @param x an object of class \code{"rapid"} for a numeric target with the
-#'   band rule, fitted with \code{store_predictions = TRUE}.
+#' @param x for \code{rapid_width_curve()}, an object of class \code{"rapid"}
+#'   for a numeric target with the band rule, fitted with
+#'   \code{store_predictions = TRUE}. For the \code{print()} and \code{plot()}
+#'   methods, the result of \code{rapid_width_curve()}.
 #' @param widths numeric vector of band widths. The default grid is
 #'   \code{seq(0.05, 0.6, by = 0.05)} on the normal-score scale,
 #'   \code{seq(0.01, 0.15, by = 0.01)} on the rank scale and
@@ -92,7 +94,6 @@ rapid_width_curve <- function(x, widths = NULL, seed = NULL) {
 }
 
 #' @rdname rapid_width_curve
-#' @param x an object of class \code{"rapid_width_curve"}
 #' @export
 print.rapid_width_curve <- function(x, ...) {
   cat("RAPID over the band width (scale: ", attr(x, "scale"), ")\n", sep = "")
