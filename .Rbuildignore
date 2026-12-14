@@ -35,3 +35,4 @@
 ^REUSE\.toml$
 ^CITATION\.cff$
 ^\.zenodo\.json$
+^\.superpowers$

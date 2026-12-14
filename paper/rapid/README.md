@@ -20,9 +20,11 @@ into `paper/rapid/data/` (not version-controlled).
 | Section 6.1 | `C_simulation.R` | `results/C_simulation.rds` |
 | tau* (Section 7.3) | `F_threshold_select.R` | `results/F_threshold_select.rds` |
 | By-class diagnostic | `D_null_check.R` | `results/D_null_check.rds` |
+| Repeated estimate of Delta (Section 5.2) | `H_delta_cv.R 20 - base`, then `H_delta_cv.R 10 - mst` (calls `H_mst_fold.py`) | `results/H_delta_cv_r20.csv`, `results/H_delta_cv_r10_mst.csv` |
 
 R: `riskutility` (>= 0.2.0; `G_qi_contribution.R` uses the paper's own loop, the same procedure is
-`rapid_qi_contribution()` in the development version), `synthpop`, `ranger`, `ggplot2`. RAPID as defined in the paper uses
+`rapid_qi_contribution()` in the development version; `H_delta_cv.R` needs >= 0.3.0, the
+development version, for `rapid_synthesizer_cv(paired = TRUE)`), `synthpop`, `ranger`, `ggplot2`. RAPID as defined in the paper uses
 `cat_eval_method = "RCS_marginal"` (see `common.R`).
 
 Python 3.11 for step 2:
