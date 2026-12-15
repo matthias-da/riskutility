@@ -9,7 +9,7 @@ align <- function(s, ref) { for (v in names(ref)) if (is.factor(ref[[v]]))
 diag1 <- function(label, orig, syn, qi, target, B = 199) {
   r <- rapid(X = orig, Y = syn, key_vars = qi, target_var = target, model_type = "rf",
              cat_eval_method = "RCS_marginal", cat_tau = 0.3, seed = 1)
-  g <- r$records$true_prob; y <- orig[[target]]
+  g <- if (!is.null(r$records$g)) r$records$g else r$records$true_prob; y <- orig[[target]]
   p_true <- g  # prob of true class
   set.seed(1)
   ## fixed-model null: permute labels, recompute g_i from stored class-prob matrix is not

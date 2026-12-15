@@ -25,7 +25,7 @@ rapid_paper <- function(orig, syn, qi, target, tau = 0.3, seed = 1) {
   r <- rapid(X = orig, Y = syn, key_vars = qi, target_var = target, model_type = "rf",
              cat_eval_method = "RCS_marginal", cat_tau = tau, seed = seed)
   ci <- confint(r, method = "wilson")
-  g <- r$records$normalized_gain
+  g <- if (!is.null(r$records$r)) r$records$r else r$records$normalized_gain  # 0.3.0 / 0.2.0
   data.frame(rapid = r$rapid, lo = ci[1], hi = ci[2], acc = r$model_metrics$accuracy,
              rapid_t50 = mean(g > 0.5, na.rm = TRUE), rapid_t70 = mean(g > 0.7, na.rm = TRUE))
 }
