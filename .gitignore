@@ -76,3 +76,8 @@ paper/*.blg
 TODO.md
 recordLinkage_discussion.*
 paper/riskutility-jss_files/
+
+# Local agent and dashboard helper files
+AGENTS.md
+.agents/
+.paper-id
