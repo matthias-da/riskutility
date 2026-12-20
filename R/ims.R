@@ -233,6 +233,10 @@ print.ims <- function(x, ...) {
   cat("  Training records:", x$n_train, "\n")
   cat("  Synthetic records:", x$n_synthetic, "\n\n")
 
+  if (!is.null(x$n_repu)) {
+    cat("repU (unique in both):", x$n_repu, "/", x$n_train,
+        sprintf("(%.2f%% of original)\n", x$repu_pct))
+  }
   cat("IMS Results:\n")
   cat("  Identical synthetic records:", x$n_identical,
       sprintf("(%.2f%%)", x$ims_pct), "\n")
@@ -389,16 +393,20 @@ plot.ims <- function(x, y = NULL, ..., which = 1) {
 
 #' Replicated Uniques (RepU)
 #'
-#' Alias for \code{\link{ims}}. Computes the share of synthetic records that
-#' are identical to unique (singleton) records in the training data. This is
-#' particularly concerning as unique records are more identifiable.
+#' Count patterns occurring exactly once in each file, and separately
+#' count all synthetic copies of training singletons.
 #'
 #' @inheritParams ims
 #' @param uniques_only logical, if TRUE (default), only count matches to
 #'   records that are unique in the training data. If FALSE, equivalent to
 #'   \code{\link{ims}}.
 #'
-#' @return An object of class "ims" (same structure as \code{\link{ims}})
+#' @return An object of class "ims". With \code{uniques_only = TRUE},
+#' \code{n_repu} counts patterns unique in both files, \code{repu} is
+#' that count divided by the number of eligible original records and
+#' \code{repu_pct} is the percentage. \code{n_unique_train} and
+#' \code{n_unique_synthetic} count singletons in each file. The legacy
+#' \code{ims} field still counts all copies divided by synthetic size.
 #'
 #' @details
 #' Replicated Uniques (RepU) is a variant of IMS that focuses specifically on
@@ -460,21 +468,12 @@ repu <- function(X, Y,
   if (nrow(X) == 0) stop("No complete cases in X after removing NAs.")
   if (nrow(Y) == 0) stop("No complete cases in Y after removing NAs.")
 
-  # Create string signatures for exact matching using interaction()
-  # This is safer than paste() with a delimiter that might appear in data
-  make_signature <- function(df) {
-    if (ncol(df) == 1) {
-      return(as.character(df[[1]]))
-    }
-    as.character(interaction(df, drop = TRUE, sep = "\x1F"))
-  }
-
-  sig_X <- make_signature(X)
-  sig_Y <- make_signature(Y)
-
-  # Find unique (singleton) records in training data
-  sig_counts <- table(sig_X)
-  unique_sigs <- names(sig_counts[sig_counts == 1])
+  ids <- .disclosure_keys(X, Y, vars)
+  sig_X <- ids$x
+  sig_Y <- ids$y
+  unique_sigs <- which(tabulate(sig_X) == 1L)
+  unique_syn <- which(tabulate(sig_Y) == 1L)
+  n_repu <- length(intersect(unique_sigs, unique_syn))
 
   n_train <- nrow(X)
   n_synthetic <- nrow(Y)
@@ -505,7 +504,11 @@ repu <- function(X, Y,
     match_counts = rep(1L, n_identical),  # All matches are to uniques
     matched_train_idx = as.list(match(sig_Y[identical_idx], sig_X)),
     n_unique_matched = n_unique_matched,
-    pct_train_copied = 100 * n_unique_matched / n_unique_train,
+    pct_train_copied = if (n_unique_train) 100 * n_unique_matched / n_unique_train else NA_real_,
+    n_unique_synthetic = length(unique_syn),
+    n_repu = n_repu,
+    repu = n_repu / n_train,
+    repu_pct = 100 * n_repu / n_train,
     n_unique_train = n_unique_train,
     privacy_pass = privacy_pass,
     n_synthetic = n_synthetic,

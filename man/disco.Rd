@@ -39,8 +39,7 @@ disco(X, ...)
 an original record on key+target. This is the broader measure.
 \item \code{"certain"}: Only counts disclosures where the key combination
 uniquely determines the target in the original data (i.e., all original
-records with that key have the same target value). This is compatible
-with synthpop's DiSCO measure.
+records with that key have the same target value).
 }}
 
 \item{method}{character, matching method: "exact" or "gower" (default: "exact")}
@@ -55,6 +54,8 @@ An object of class "disco" containing:
 \itemize{
 \item disco_idx: indices of DiSCO records in Y (synthetic data)
 \item disco_records: the actual DiSCO records from Y
+\item n_disco_original, n_disdio: original-record counts for exact matching.
+\item pct_disco_original, pct_disdio: corresponding percentages of original rows.
 \item n_disco: number of DiSCO records (based on disclosure_type)
 \item pct_disco: percentage of synthetic records that are DiSCO
 \item matched_original_idx: for each DiSCO record, which original record(s) it matches
@@ -66,14 +67,16 @@ An object of class "disco" containing:
 }
 }
 \description{
-Identifies synthetic records that could potentially disclose information about
-original records. A DiSCO record is one that matches an original record on
-key variables AND has the same target value, making it potentially disclosive.
+For exact matches, report the proportion of original records whose
+target is uniquely determined by the synthetic keys and correct (DiSCO).
+DiSDiO additionally requires that those keys determine the target in the
+original data. Both denominators include unmatched original records.
+Numeric target values are compared exactly, without binning.
 }
 \details{
-DiSCO (Disclosive in Synthetic Correct Original) is a measure developed for
-the synthpop package to identify attribute disclosure risk. It identifies
-synthetic records that:
+The original-record fields are unavailable for fuzzy Gower matching.
+For compatibility, \code{disclosure_type} continues to select the
+synthetic-record results. These identify synthetic records that:
 \enumerate{
 \item Match an original record on all key variables
 \item Have the same target value as that original record
@@ -89,9 +92,8 @@ possible disclosure risks.
 
 \strong{Certain disclosure} (\code{disclosure_type = "certain"}):
 Only counts disclosures where the key combination uniquely determines
-the target in the original data. This means an intruder who matches
-a synthetic record to the original would learn the target with certainty.
-This is compatible with synthpop's DiSCO measure and is more conservative.
+the target in the original data and a synthetic record matches it.
+Neither legacy count requires a homogeneous synthetic key class.
 
 The function always computes both metrics for comparison, but the primary
 output (n_disco, pct_disco, disco_idx) reflects the chosen disclosure_type.
@@ -129,7 +131,7 @@ result_potential <- disco(X, Y,
                           disclosure_type = "potential")
 print(result_potential)
 
-# Find DiSCO records using "certain" disclosure (synthpop-compatible)
+# Find DiSCO records using "certain" disclosure
 result_certain <- disco(X, Y,
                         key_vars = c("age", "gender"),
                         target_var = "disease",
@@ -154,10 +156,10 @@ improving the utility of synthetic data. \emph{arXiv preprint arXiv:2109.12717}.
 \code{\link{weap}} for within equivalence class attribution probability,
 \code{\link{dcap}} for differential correct attribution probability
 
-Other attribution-risk: 
-\code{\link{dcap}()},
-\code{\link{tcap}()},
-\code{\link{weap}()}
+Other attribution-risk:
+\code{\link[=dcap]{dcap()}},
+\code{\link[=tcap]{tcap()}},
+\code{\link[=weap]{weap()}}
 }
 \author{
 Matthias Templ

@@ -3,9 +3,11 @@
 
 #' Disclosive in Synthetic Correct Original (DiSCO)
 #'
-#' Identifies synthetic records that could potentially disclose information about
-#' original records. A DiSCO record is one that matches an original record on
-#' key variables AND has the same target value, making it potentially disclosive.
+#' For exact matches, report the proportion of original records whose
+#' target is uniquely determined by the synthetic keys and correct (DiSCO).
+#' DiSDiO additionally requires that those keys determine the target in the
+#' original data. Both denominators include unmatched original records.
+#' Numeric target values are compared exactly, without binning.
 #'
 #' @param X data frame of original data
 #' @param Y data frame of synthetic data
@@ -17,8 +19,7 @@
 #'       an original record on key+target. This is the broader measure.
 #'     \item \code{"certain"}: Only counts disclosures where the key combination
 #'       uniquely determines the target in the original data (i.e., all original
-#'       records with that key have the same target value). This is compatible
-#'       with synthpop's DiSCO measure.
+#'       records with that key have the same target value).
 #'   }
 #' @param method character, matching method: "exact" or "gower" (default: "exact")
 #' @param gower_threshold numeric, maximum Gower distance for a match when
@@ -30,6 +31,8 @@
 #' \itemize{
 #'   \item disco_idx: indices of DiSCO records in Y (synthetic data)
 #'   \item disco_records: the actual DiSCO records from Y
+#'   \item n_disco_original, n_disdio: original-record counts for exact matching.
+#'   \item pct_disco_original, pct_disdio: corresponding percentages of original rows.
 #'   \item n_disco: number of DiSCO records (based on disclosure_type)
 #'   \item pct_disco: percentage of synthetic records that are DiSCO
 #'   \item matched_original_idx: for each DiSCO record, which original record(s) it matches
@@ -41,9 +44,9 @@
 #' }
 #'
 #' @details
-#' DiSCO (Disclosive in Synthetic Correct Original) is a measure developed for
-#' the synthpop package to identify attribute disclosure risk. It identifies
-#' synthetic records that:
+#' The original-record fields are unavailable for fuzzy Gower matching.
+#' For compatibility, \code{disclosure_type} continues to select the
+#' synthetic-record results. These identify synthetic records that:
 #' \enumerate{
 #'   \item Match an original record on all key variables
 #'   \item Have the same target value as that original record
@@ -59,9 +62,8 @@
 #'
 #' \strong{Certain disclosure} (\code{disclosure_type = "certain"}):
 #' Only counts disclosures where the key combination uniquely determines
-#' the target in the original data. This means an intruder who matches
-#' a synthetic record to the original would learn the target with certainty.
-#' This is compatible with synthpop's DiSCO measure and is more conservative.
+#' the target in the original data and a synthetic record matches it.
+#' Neither legacy count requires a homogeneous synthetic key class.
 #'
 #' The function always computes both metrics for comparison, but the primary
 #' output (n_disco, pct_disco, disco_idx) reflects the chosen disclosure_type.
@@ -113,7 +115,7 @@
 #'                           disclosure_type = "potential")
 #' print(result_potential)
 #'
-#' # Find DiSCO records using "certain" disclosure (synthpop-compatible)
+#' # Find DiSCO records using "certain" disclosure
 #' result_certain <- disco(X, Y,
 #'                         key_vars = c("age", "gender"),
 #'                         target_var = "disease",
@@ -169,6 +171,10 @@ disco.default <- function(X, Y,
   disclosure_type <- match.arg(disclosure_type)
   method <- match.arg(method)
 
+  if (!is.character(key_vars) || !length(key_vars)) stop("Provide key_vars.")
+  if (!is.character(target_var) || length(target_var) != 1L ||
+      target_var %in% key_vars) stop("Provide one target_var distinct from key_vars.")
+
   # Check variables exist
   all_vars <- c(key_vars, target_var)
   missing_X <- setdiff(all_vars, names(X))
@@ -203,46 +209,27 @@ disco.default <- function(X, Y,
   target_X <- X[[target_var]]
   target_Y <- Y[[target_var]]
 
-  # Create key signatures
-  make_key <- function(df, vars) {
-    apply(df[, vars, drop = FALSE], 1, paste, collapse = "|")
-  }
-  keys_X <- make_key(X, key_vars)
-  keys_Y <- make_key(Y, key_vars)
-
-  # For "certain" disclosure: identify keys that uniquely determine target
-  # A key uniquely determines target if all original records with that key
-
-  # have the same target value
-  key_target_unique <- tapply(target_X, keys_X, function(t) length(unique(t)) == 1)
-  unique_keys <- names(key_target_unique)[key_target_unique]
-
-  # Track DiSCO records for both methods
-  is_disco_potential <- logical(n_Y)
-  is_disco_certain <- logical(n_Y)
+  keys <- .disclosure_keys(X, Y, key_vars)
+  keys_X <- keys$x
+  keys_Y <- keys$y
+  n_disco_original <- n_disdio <- NA_integer_
   matched_original <- vector("list", n_Y)
 
   if (method == "exact") {
-    # Create combined key+target signatures
-    key_target_X <- paste(keys_X, target_X, sep = "||")
-    key_target_Y <- paste(keys_Y, target_Y, sep = "||")
+    pair <- .disclosure_keys(X, Y, all_vars)
+    homogeneous_X <- .homogeneous_keys(keys_X, pair$x)
+    homogeneous_Y <- .homogeneous_keys(keys_Y, pair$y)
+    correct <- pair$x %in% pair$y & homogeneous_Y[keys_X]
+    n_disco_original <- sum(correct)
+    n_disdio <- sum(correct & homogeneous_X[keys_X])
 
-    # Find matches
-    for (j in seq_len(n_Y)) {
-      # Which original records have same key AND target?
-      matches <- which(key_target_X == key_target_Y[j])
-      if (length(matches) > 0) {
-        is_disco_potential[j] <- TRUE
-        matched_original[[j]] <- matches
-
-        # For "certain" disclosure: check if this key uniquely determines target
-        if (keys_Y[j] %in% unique_keys) {
-          is_disco_certain[j] <- TRUE
-        }
-      }
-    }
-
+    # Preserve the synthetic-record counts and indices without a Cartesian join.
+    is_disco_potential <- pair$y %in% pair$x
+    is_disco_certain <- is_disco_potential & homogeneous_X[keys_Y]
+    by_pair <- split(seq_len(n_X), pair$x)
+    matched_original <- unname(by_pair[as.character(pair$y)])
   } else if (method == "gower") {
+    is_disco_potential <- is_disco_certain <- logical(n_Y)
     # Gower distance-based matching
     gd <- VIM::gowerD(Y[, key_vars, drop = FALSE],
                       X[, key_vars, drop = FALSE])
@@ -292,8 +279,11 @@ disco.default <- function(X, Y,
   # Calculate percentage of original records disclosed (for "certain" method)
   # These are original records in key groups where key uniquely determines target
   # AND there's a matching synthetic record
-  matched_originals_certain <- unique(unlist(matched_original[disco_idx_certain]))
-  n_originals_disclosed_certain <- length(matched_originals_certain)
+  n_originals_disclosed_certain <- if (method == "exact") {
+    sum(pair$x %in% pair$y & homogeneous_X[keys_X])
+  } else {
+    length(unique(unlist(matched_original[disco_idx_certain])))
+  }
   pct_original_disclosed <- 100 * n_originals_disclosed_certain / n_X
 
   # Count key matches
@@ -306,6 +296,10 @@ disco.default <- function(X, Y,
   baseline_disco <- n_key_matches * expected_target_match
 
   results <- list(
+    n_disco_original = n_disco_original,
+    pct_disco_original = 100 * n_disco_original / n_X,
+    n_disdio = n_disdio,
+    pct_disdio = 100 * n_disdio / n_X,
     disco_idx = disco_idx,
     disco_records = if (n_disco > 0) Y[disco_idx, , drop = FALSE] else Y[0, , drop = FALSE],
     n_disco = n_disco,
@@ -356,7 +350,11 @@ print.disco <- function(x, ...) {
   cat("  Synthetic with key match:", x$n_key_matches,
       sprintf("(%.1f%%)", 100 * x$n_key_matches / x$n_synthetic), "\n\n")
 
-  cat("DiSCO Results (", x$disclosure_type, " disclosure):\n", sep = "")
+  if (!is.null(x$n_disco_original) && !is.na(x$n_disco_original)) {
+    cat("  DiSCO (original):", x$n_disco_original, "/", x$n_original, "\n")
+    cat("  DiSDiO (original):", x$n_disdio, "/", x$n_original, "\n")
+  }
+  cat("Synthetic matches (", x$disclosure_type, " disclosure):\n", sep = "")
   cat("  DiSCO records:", x$n_disco,
       sprintf("(%.1f%% of synthetic)", x$pct_disco), "\n")
   cat("  Expected by chance:", round(x$baseline_disco, 1), "\n")
@@ -398,6 +396,10 @@ summary.disco <- function(object, ...) {
   matches_per_disco <- sapply(object$matched_original_idx, length)
 
   summ <- list(
+    n_disco_original = object$n_disco_original,
+    pct_disco_original = object$pct_disco_original,
+    n_disdio = object$n_disdio,
+    pct_disdio = object$pct_disdio,
     n_disco = object$n_disco,
     pct_disco = object$pct_disco,
     n_synthetic = object$n_synthetic,
@@ -451,6 +453,10 @@ print.summary.disco <- function(x, ...) {
       sprintf("(%.1f%%)", x$pct_key_matches), "\n\n")
 
   cat("DiSCO Analysis (primary: ", x$disclosure_type, "):\n", sep = "")
+  if (!is.null(x$n_disco_original) && !is.na(x$n_disco_original)) {
+    cat("  DiSCO (original):", x$n_disco_original, "/", x$n_original, "\n")
+    cat("  DiSDiO (original):", x$n_disdio, "/", x$n_original, "\n")
+  }
   cat("  DiSCO records found:", x$n_disco,
       sprintf("(%.1f%% of synthetic)", x$pct_disco), "\n")
   cat("  Expected by chance:", round(x$baseline_disco, 1), "\n")
@@ -532,4 +538,28 @@ plot.disco <- function(x, y = NULL, ..., which = 1) {
             ylab = "Number of DiSCO Records",
             col = c("darkorange", "darkgreen"), ...)
   }
+}
+
+#' Disclosive in synthetic and disclosive in original
+#'
+#' Count original records where both files give the same unambiguous
+#' target for the key. Uses exact matching and the same eligible original
+#' denominator as the original-record DiSCO rate in \code{\link{disco}}.
+#' @param X Original data frame or a \code{\link{synth_pair}}.
+#' @param Y Synthetic data frame if X is a data frame.
+#' @param key_vars Quasi-identifier columns for data frame input.
+#' @param target_var Sensitive column for data frame input.
+#' @param na.rm Remove incomplete records separately in each file.
+#' @return A list with \code{n_disdio}, \code{n_original} and \code{pct_disdio}.
+#' @export
+#' @examples
+#' x <- data.frame(k = c(1, 1, 2), t = c("a", "b", "b"))
+#' disdio(x, x[c(1, 3), ], "k", "t")
+disdio <- function(X, Y = NULL, key_vars = NULL, target_var = NULL, na.rm = TRUE) {
+  result <- if (inherits(X, "synth_pair")) {
+    disco(X, na.rm = na.rm)
+  } else {
+    disco(X, Y, key_vars, target_var, na.rm = na.rm)
+  }
+  result[c("n_disdio", "n_original", "pct_disdio")]
 }

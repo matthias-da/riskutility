@@ -318,8 +318,10 @@ tcap.default <- function(X, Y,
                        probs = seq(0, 1, length.out = cont_bins + 1),
                        na.rm = TRUE)
     breaks <- unique(breaks)
-    target_X <- cut(target_X, breaks = breaks, include.lowest = TRUE)
-    target_Y <- cut(target_Y, breaks = breaks, include.lowest = TRUE)
+    if (length(breaks) > 1L) {
+      target_X <- cut(target_X, breaks = breaks, include.lowest = TRUE)
+      target_Y <- cut(target_Y, breaks = breaks, include.lowest = TRUE)
+    }
   }
 
   # Compute baseline (modal target frequency in synthetic data)
@@ -335,13 +337,9 @@ tcap.default <- function(X, Y,
 
   if (method == "exact") {
     # Vectorized exact matching using data.table for O(n + m) performance
-    # Create key signature using fast vectorized paste
-    make_key <- function(df, vars) {
-      do.call(paste, c(df[, vars, drop = FALSE], sep = "|"))
-    }
-
-    keys_X <- make_key(X, key_vars)
-    keys_Y <- make_key(Y, key_vars)
+    ids <- .disclosure_keys(X, Y, key_vars)
+    keys_X <- ids$x
+    keys_Y <- ids$y
 
     # Build lookup tables using data.table
     dt_Y <- data.table::data.table(

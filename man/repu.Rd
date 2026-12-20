@@ -21,12 +21,16 @@ records that are unique in the training data. If FALSE, equivalent to
 \item{na.rm}{logical, remove records with NA values (default: TRUE)}
 }
 \value{
-An object of class "ims" (same structure as \code{\link{ims}})
+An object of class "ims". With \code{uniques_only = TRUE},
+\code{n_repu} counts patterns unique in both files, \code{repu} is
+that count divided by the number of eligible original records and
+\code{repu_pct} is the percentage. \code{n_unique_train} and
+\code{n_unique_synthetic} count singletons in each file. The legacy
+\code{ims} field still counts all copies divided by synthetic size.
 }
 \description{
-Alias for \code{\link{ims}}. Computes the share of synthetic records that
-are identical to unique (singleton) records in the training data. This is
-particularly concerning as unique records are more identifiable.
+Count patterns occurring exactly once in each file, and separately
+count all synthetic copies of training singletons.
 }
 \details{
 Replicated Uniques (RepU) is a variant of IMS that focuses specifically on
@@ -51,12 +55,12 @@ result_repu <- repu(X, Y)
 \seealso{
 \code{\link{ims}} for identical match share
 
-Other distance-risk: 
-\code{\link{dcr}()},
-\code{\link{hitting_rate}()},
-\code{\link{ims}()},
-\code{\link{nnaa}()},
-\code{\link{nndr}()},
-\code{\link{rf_privacy}()}
+Other distance-risk:
+\code{\link[=dcr]{dcr()}},
+\code{\link[=hitting_rate]{hitting_rate()}},
+\code{\link[=ims]{ims()}},
+\code{\link[=nnaa]{nnaa()}},
+\code{\link[=nndr]{nndr()}},
+\code{\link[=rf_privacy]{rf_privacy()}}
 }
 \concept{distance-risk}

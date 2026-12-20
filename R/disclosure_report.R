@@ -5,7 +5,7 @@
 #'
 #' Computes multiple disclosure risk metrics and produces a comprehensive report
 #' for data privacy assessment. Combines attribution-based measures
-#' (DCAP, TCAP, WEAP, DiSCO, RAPID), distance-based measures (DCR, NNDR, IMS,
+#' (DCAP, TCAP, WEAP, DiSCO, DiSDiO, RAPID), distance-based measures (DCR, NNDR, IMS,
 #' dRisk, hitting rate, RF Privacy), privacy models (k-anonymity, l-diversity,
 #' t-closeness), and membership inference attacks (singling out, linkability,
 #' NNAA, DOMIAS). Works for both synthetic and traditionally anonymized data.
@@ -40,22 +40,38 @@
 #' \itemize{
 #'   \item results: list of individual metric results
 #'   \item summary: data frame with key metrics and pass/fail status
-#'   \item overall_risk: character, overall risk assessment ("LOW", "MEDIUM", "HIGH")
+#'   \item overall_risk: character, overall risk assessment ("LOW", "MEDIUM", "HIGH" or "N/A")
 #'   \item n_pass: number of metrics that passed
 #'   \item n_warn: number of metrics that warned/failed
+#'   \item n_info: number of descriptive rows without a threshold
 #'   \item parameters: list of input parameters used
 #' }
 #'
 #' @details
+#' The repU, DiSCO, DiSDiO and TCAP rows use proportions. Their references
+#' show counts and denominators. UiO and UiS measure uniqueness within each
+#' file. UiOiS counts original singletons present at least once in the
+#' release, while repU requires exactly one occurrence in each file.
+#' Singleton copies counts all synthetic copies over synthetic size.
+#' DiSCO and DiSDiO use exact targets and all eligible original records.
+#' The gap counts correct synthetic certainties in originally mixed classes.
+#' CAP measures use the existing pooled quantile bins for numeric targets.
+#' Conditional TCAP uses only original rows matching a homogeneous synthetic
+#' key class. Matched and certain TCAP use all matched originals. See
+#' \code{\link{tcap}} for percentage-valued standalone results.
+#' A zero denominator gives N/A in the report. INFO rows have no decision
+#' threshold and do not determine the overall risk level.
+#'
 #' This function provides a one-stop assessment of disclosure risk
 #' by computing multiple complementary metrics across four families:
 #'
 #' \strong{Attribution-Based Metrics} (require key_vars and target_var):
 #' \itemize{
-#'   \item dcap: Overall correct attribution probability
-#'   \item tcap: Per-record attribution risk with categories
+#'   \item dcap: Mean CAP, synthetic modal baseline and differential CAP
+#'   \item tcap: Conditional, matched and certain TCAP and key match coverage
 #'   \item weap: Within equivalence class attribution (on synthetic only)
-#'   \item disco: Count of disclosive synthetic records
+#'   \item disco: Original share correctly predicted by an unambiguous synthetic key
+#'   \item disdio: Original share also unambiguous in the original file
 #'   \item rapid: ML-based attribute inference risk, judged by the excess over chance and
 #'     a permutation test (requires ranger package; see \code{rapid_alpha})
 #' }
@@ -72,6 +88,7 @@
 #'
 #' \strong{Privacy Models} (single-dataset, require key_vars):
 #' \itemize{
+#'   \item repu: Uniqueness and replicated uniques on the keys alone
 #'   \item kanonymity: Minimum equivalence class size
 #'   \item ldiversity: Sensitive attribute diversity per EC (requires target_var)
 #'   \item tcloseness: EMD between EC and overall distribution (requires target_var)
@@ -174,10 +191,10 @@ disclosure_report.default <- function(X, Y,
   distance_method <- match.arg(distance_method)
 
   # Determine which metrics to compute
-  attribution_metrics <- c("dcap", "tcap", "weap", "disco", "rapid")
+  attribution_metrics <- c("dcap", "tcap", "weap", "disco", "disdio", "rapid")
   distance_metrics <- c("dcr", "nndr", "ims", "drisk", "hitting_rate", "rf_privacy",
                         "epsilon_identifiability")
-  privacy_metrics <- c("kanonymity", "ldiversity", "tcloseness", "individual_risk",
+  privacy_metrics <- c("repu", "kanonymity", "ldiversity", "tcloseness", "individual_risk",
                        "population_uniqueness", "attacker_risk", "delta_presence")
   membership_metrics <- c("singling_out", "linkability", "nnaa", "domias")
   all_metrics <- c(attribution_metrics, distance_metrics,
@@ -263,55 +280,59 @@ disclosure_report.default <- function(X, Y,
   # ATTRIBUTION-BASED METRICS
   # ============================================
 
-  if ("dcap" %in% metrics_to_compute && can_compute_attribution) {
-    if (verbose) message("Computing DCAP...")
-    err <- tryCatch({
-      results$dcap <- dcap(X, Y, key_vars, target_var, na.rm = na.rm)
-      risk_ratio <- results$dcap$cap / results$dcap$baseline
-      pass <- !is.na(risk_ratio) && risk_ratio <= 1.5
-      summary_rows$dcap <- data.frame(
-        metric = "CAP",
-        value = round(results$dcap$cap, 4),
-        reference = round(results$dcap$baseline, 4),
-        ratio = round(risk_ratio, 2),
-        status = ifelse(is.na(pass), "N/A",
-                        ifelse(pass, "PASS", "WARNING"))
-      )
-      NULL
-    }, error = function(e) {
-      if (verbose) message("  DCAP failed: ", e$message)
-      data.frame(
-        metric = "CAP", value = NA, reference = NA, ratio = NA,
-        status = "ERROR"
-      )
-    })
-    if (!is.null(err)) summary_rows$dcap <- err
+  # No decision threshold is implied by a descriptive proportion.
+  info <- function(metric, value, reference) {
+    data.frame(metric, value = round(value, 6), reference, ratio = NA_real_,
+               status = if (is.finite(value)) "INFO" else "N/A")
+  }
+  rate <- function(metric, numerator, denominator) {
+    info(metric, if (denominator > 0) numerator / denominator else NA_real_,
+         paste0(numerator, "/", denominator))
+  }
+  failed <- function(metric, e) {
+    if (verbose) message(metric, " failed: ", conditionMessage(e))
+    data.frame(metric, value = NA_real_, reference = NA_character_,
+               ratio = NA_real_, status = "ERROR")
   }
 
-  if ("tcap" %in% metrics_to_compute && can_compute_attribution) {
+  if ("repu" %in% metrics_to_compute) {
+    if (verbose) message("Computing repU...")
+    summary_rows$repu <- tryCatch({
+      r <- repu(X, Y, vars = key_vars, na.rm = na.rm)
+      results$repu <- r
+      rbind(rate("UiO", r$n_unique_train, r$n_train),
+            rate("UiS", r$n_unique_synthetic, r$n_synthetic),
+            rate("UiOiS", r$n_unique_matched, r$n_train),
+            rate("repU", r$n_repu, r$n_train),
+            rate("Singleton copies", r$n_identical, r$n_synthetic))
+    }, error = function(e) failed("repU", e))
+  }
+
+  if ("dcap" %in% metrics_to_compute) {
+    if (verbose) message("Computing DCAP...")
+    summary_rows$dcap <- tryCatch({
+      d <- dcap(X, Y, key_vars, target_var, na.rm = na.rm)
+      results$dcap <- d
+      ratio <- d$cap / d$baseline
+      status <- if (!is.finite(ratio)) "N/A" else if (ratio <= 1.5) "PASS" else "WARNING"
+      rbind(data.frame(metric = "CAP", value = round(d$cap, 6),
+                       reference = round(d$baseline, 6), ratio = round(ratio, 2), status),
+            info("DCAP", d$dcap, "CAP - baseline"))
+    }, error = function(e) failed("DCAP", e))
+  }
+
+  if ("tcap" %in% metrics_to_compute) {
     if (verbose) message("Computing TCAP...")
-    err <- tryCatch({
-      results$tcap <- tcap(X, Y, key_vars, target_var, na.rm = na.rm)
-      risk_ratio <- results$tcap$tcap_mean / results$tcap$baseline
-      pass <- !is.na(risk_ratio) && risk_ratio <= 1.5
-      summ <- summary(results$tcap)
-      summary_rows$tcap <- data.frame(
-        metric = "TCAP",
-        value = round(results$tcap$tcap_mean, 4),
-        reference = round(results$tcap$baseline, 4),
-        ratio = round(risk_ratio, 2),
-        status = ifelse(is.na(pass), "N/A",
-                        ifelse(pass, "PASS", "WARNING"))
-      )
-      NULL
-    }, error = function(e) {
-      if (verbose) message("  TCAP failed: ", e$message)
-      data.frame(
-        metric = "TCAP", value = NA, reference = NA, ratio = NA,
-        status = "ERROR"
-      )
-    })
-    if (!is.null(err)) summary_rows$tcap <- err
+    summary_rows$tcap <- tryCatch({
+      t <- tcap(X, Y, key_vars, target_var, na.rm = na.rm)
+      results$tcap <- t
+      rbind(rate("TCAP conditional", t$n_disclosive_correct, t$n_disclosive),
+            rate("TCAP matched", t$n_disclosive_correct, t$n_matched),
+            rate("TCAP certain", t$n_certain, t$n_matched),
+            rate("Matched keys", t$n_matched, t$n_total),
+            rate("Unmatched keys", t$n_unmatched, t$n_total),
+            rate("Unambiguous predictions", t$n_disclosive, t$n_total))
+    }, error = function(e) failed("TCAP", e))
   }
 
   if ("weap" %in% metrics_to_compute && can_compute_attribution) {
@@ -337,28 +358,25 @@ disclosure_report.default <- function(X, Y,
     if (!is.null(err)) summary_rows$weap <- err
   }
 
-  if ("disco" %in% metrics_to_compute && can_compute_attribution) {
-    if (verbose) message("Computing DiSCO...")
-    err <- tryCatch({
-      results$disco <- disco(X, Y, key_vars, target_var, na.rm = na.rm)
-      pass <- is.na(results$disco$disco_ratio) || results$disco$disco_ratio <= 1.5
-      summary_rows$disco <- data.frame(
-        metric = "DiSCO",
-        value = results$disco$n_disco,
-        reference = round(results$disco$baseline_disco, 1),
-        ratio = round(results$disco$disco_ratio, 2),
-        status = ifelse(is.na(results$disco$disco_ratio), "N/A",
-                        ifelse(pass, "PASS", "WARNING"))
-      )
-      NULL
-    }, error = function(e) {
-      if (verbose) message("  DiSCO failed: ", e$message)
-      data.frame(
-        metric = "DiSCO", value = NA, reference = NA, ratio = NA,
-        status = "ERROR"
-      )
-    })
-    if (!is.null(err)) summary_rows$disco <- err
+  requested <- intersect(c("disco", "disdio"), metrics_to_compute)
+  if (length(requested)) {
+    if (verbose) message("Computing original-record disclosure...")
+    summary_rows$disclosure <- tryCatch({
+      d <- disco(X, Y, key_vars, target_var, na.rm = na.rm)
+      rows <- list()
+      if ("disco" %in% requested) {
+        results$disco <- d
+        rows$disco <- rate("DiSCO", d$n_disco_original, d$n_original)
+      }
+      if ("disdio" %in% requested) {
+        results$disdio <- d[c("n_disdio", "n_original", "pct_disdio")]
+        rows$disdio <- rate("DiSDiO", d$n_disdio, d$n_original)
+      }
+      if (length(requested) == 2L) {
+        rows$gap <- rate("DiSCO - DiSDiO", d$n_disco_original - d$n_disdio, d$n_original)
+      }
+      do.call(rbind, rows)
+    }, error = function(e) failed(requested, e))
   }
 
   if ("rapid" %in% metrics_to_compute && can_compute_attribution) {
@@ -870,17 +888,22 @@ disclosure_report.default <- function(X, Y,
   # ============================================
 
   # Combine summary rows
-  summary_df <- do.call(rbind, summary_rows)
+  summary_df <- if (length(summary_rows)) do.call(rbind, summary_rows) else
+    data.frame(metric = character(), value = numeric(), reference = character(),
+               ratio = numeric(), status = character())
   rownames(summary_df) <- NULL
 
   # Count passes and failures
   n_pass <- sum(summary_df$status == "PASS", na.rm = TRUE)
-  n_warn <- sum(summary_df$status == "WARNING", na.rm = TRUE)
+  n_warn <- sum(summary_df$status %in% c("WARNING", "FAIL"))
+  n_info <- sum(summary_df$status == "INFO", na.rm = TRUE)
   n_error <- sum(summary_df$status == "ERROR", na.rm = TRUE)
-  n_na <- sum(summary_df$status == "N/A", na.rm = TRUE)
+  n_na <- sum(summary_df$status %in% c("N/A", "SKIPPED") | is.na(summary_df$status))
 
   # Determine overall risk
-  if (n_warn == 0 && n_error == 0) {
+  if (n_pass + n_warn + n_error == 0L) {
+    overall_risk <- "N/A"
+  } else if (n_warn == 0 && n_error == 0) {
     overall_risk <- "LOW"
   } else if (n_warn <= 2 && n_error == 0) {
     overall_risk <- "MEDIUM"
@@ -897,6 +920,7 @@ disclosure_report.default <- function(X, Y,
     n_warn = n_warn,
     n_error = n_error,
     n_na = n_na,
+    n_info = n_info,
     n_total = nrow(summary_df),
     parameters = list(
       n_original = nrow(X),
@@ -947,6 +971,7 @@ print.disclosure_report <- function(x, ...) {
   cat("--------------------------------------------------------------\n\n")
 
   cat("  Metrics passed:", x$n_pass, "/", x$n_total, "\n")
+  if (isTRUE(x$n_info > 0)) cat("  Descriptive rows:", x$n_info, "\n")
   if (x$n_warn > 0) cat("  Metrics with warnings:", x$n_warn, "\n")
   if (x$n_error > 0) cat("  Metrics with errors:", x$n_error, "\n")
   if (x$n_na > 0) cat("  Metrics not applicable:", x$n_na, "\n")
@@ -954,7 +979,9 @@ print.disclosure_report <- function(x, ...) {
 
   cat("  OVERALL RISK LEVEL:", x$overall_risk, "\n")
 
-  if (x$overall_risk == "LOW") {
+  if (x$overall_risk == "N/A") {
+    cat("  No measures with an applicable decision threshold.\n")
+  } else if (x$overall_risk == "LOW") {
     cat("\n  Interpretation: Synthetic data shows good privacy preservation.\n")
     cat("  No significant disclosure risks detected.\n")
   } else if (x$overall_risk == "MEDIUM") {
@@ -996,6 +1023,7 @@ summary.disclosure_report <- function(object, ...) {
   if (!is.null(object$results$dcap)) {
     summ$attribution_results$dcap <- list(
       value = object$results$dcap$cap,
+      dcap = object$results$dcap$dcap,
       baseline = object$results$dcap$baseline,
       risk_ratio = object$results$dcap$cap / object$results$dcap$baseline,
       n_matched = object$results$dcap$n_matched
@@ -1006,6 +1034,9 @@ summary.disclosure_report <- function(object, ...) {
     s <- summary(object$results$tcap)
     summ$attribution_results$tcap <- list(
       mean = s$tcap_mean,
+      conditional = if (s$n_disclosive > 0) s$tcap_conditional else NA_real_,
+      matched = s$tcap_matched,
+      certain = s$tcap_certain,
       median = s$tcap_median,
       n_high_risk = s$n_high_risk,
       pct_high_risk = s$pct_high_risk
@@ -1142,15 +1173,24 @@ print.summary.disclosure_report <- function(x, ...) {
   cat("Metrics:", x$n_pass, "passed,", x$n_warn, "warnings,",
       "of", x$n_total, "total\n\n")
 
+  rates <- x$summary_table[x$summary_table$metric %in%
+    c("repU", "DiSCO", "DiSDiO", "DiSCO - DiSDiO"), , drop = FALSE]
+  if (nrow(rates)) {
+    cat("Original-record proportions:\n")
+    print(rates[, c("metric", "value", "reference")], row.names = FALSE)
+    cat("\n")
+  }
+
   if (length(x$attribution_results) > 0) {
     cat("Attribution-Based Metrics:\n")
     if (!is.null(x$attribution_results$dcap)) {
+      cat("  DCAP:", round(x$attribution_results$dcap$dcap, 4), "\n")
       cat("  CAP:", round(x$attribution_results$dcap$value, 4),
           "(baseline:", round(x$attribution_results$dcap$baseline, 4),
           ", ratio:", round(x$attribution_results$dcap$risk_ratio, 2), ")\n")
     }
     if (!is.null(x$attribution_results$tcap)) {
-      cat("  TCAP mean:", round(x$attribution_results$tcap$mean, 4),
+      cat("  Conditional TCAP (%):", round(x$attribution_results$tcap$conditional, 4),
           ", high-risk records:", x$attribution_results$tcap$n_high_risk,
           sprintf("(%.1f%%)", x$attribution_results$tcap$pct_high_risk), "\n")
     }
@@ -1263,7 +1303,7 @@ plot.disclosure_report <- function(x, y = NULL, ..., which = 1) {
             main = paste("Disclosure Risk Assessment\nOverall:", x$overall_risk),
             ylab = "Number of Metrics",
             col = colors,
-            ylim = c(0, max(counts) * 1.2), ...)
+            ylim = c(0, max(1, counts) * 1.2), ...)
 
     # Add count labels
     text(x = seq(0.7, by = 1.2, length.out = 3),

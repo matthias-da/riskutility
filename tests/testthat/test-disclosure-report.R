@@ -239,7 +239,7 @@ test_that("disclosure_report counts pass/warn correctly", {
                               compute = c("dcap", "ims"),
                               seed = 42, verbose = FALSE)
 
-  expect_equal(report$n_pass + report$n_warn + report$n_error + report$n_na,
+  expect_equal(report$n_pass + report$n_warn + report$n_error + report$n_na + report$n_info,
                report$n_total)
 })
 
