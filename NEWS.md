@@ -1,5 +1,8 @@
 # Development version
 
+* Added `disclosure_views()` and optional `survey_weights`, `known` and
+  `by_key` arguments to `disclosure_report()`. Default report results,
+  ordering and handling remain unchanged.
 * `repu()` counts key patterns unique in both files and retains the synthetic
   copy share in `ims`. `disco()` adds original-record counts for exact matches.
   `disdio()` counts correct disclosures also determined in the original file.

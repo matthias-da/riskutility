@@ -25,6 +25,9 @@ disclosure_report(X, ...)
   na.rm = TRUE,
   seed = NULL,
   verbose = TRUE,
+  survey_weights = NULL,
+  known = NULL,
+  by_key = FALSE,
   ...
 )
 }
@@ -68,11 +71,19 @@ right is not distinguishable from chance, and "WARNING" otherwise.}
 \item{seed}{integer, random seed for holdout sampling (default: NULL)}
 
 \item{verbose}{logical, print progress messages (default: TRUE)}
+
+\item{survey_weights}{Numeric weights or an original weight column name.}
+
+\item{known}{Logical vector or original column flagging publicly known targets.}
+
+\item{by_key}{Include proportions over distinct original keys.}
 }
 \value{
 An object of class "disclosure_report" containing:
 \itemize{
 \item results: list of individual metric results
+\item views: optional aggregate estimates from \code{\link{disclosure_views}},
+excluding ordinary unadjusted record rows. They do not affect status totals.
 \item summary: data frame with key metrics and pass/fail status
 \item overall_risk: character, overall risk assessment ("LOW", "MEDIUM", "HIGH" or "N/A")
 \item n_pass: number of metrics that passed

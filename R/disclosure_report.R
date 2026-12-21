@@ -34,11 +34,16 @@
 #' @param na.rm logical, remove records with NA values (default: TRUE)
 #' @param seed integer, random seed for holdout sampling (default: NULL)
 #' @param verbose logical, print progress messages (default: TRUE)
+#' @param survey_weights Numeric weights or an original weight column name.
+#' @param known Logical vector or original column flagging publicly known targets.
+#' @param by_key Include proportions over distinct original keys.
 #' @param ... additional arguments passed to methods
 #'
 #' @return An object of class "disclosure_report" containing:
 #' \itemize{
 #'   \item results: list of individual metric results
+#'   \item views: optional aggregate estimates from \code{\link{disclosure_views}},
+#'     excluding ordinary unadjusted record rows. They do not affect status totals.
 #'   \item summary: data frame with key metrics and pass/fail status
 #'   \item overall_risk: character, overall risk assessment ("LOW", "MEDIUM", "HIGH" or "N/A")
 #'   \item n_pass: number of metrics that passed
@@ -182,7 +187,10 @@ disclosure_report.default <- function(X, Y,
                               rapid_alpha = 0.05,
                               na.rm = TRUE,
                               seed = NULL,
-                              verbose = TRUE, ...) {
+                              verbose = TRUE,
+                              survey_weights = NULL,
+                              known = NULL,
+                              by_key = FALSE, ...) {
 
   # Input validation
   if (!is.data.frame(X)) stop("X must be a data frame.")
@@ -252,6 +260,35 @@ disclosure_report.default <- function(X, Y,
     metrics_to_compute <- setdiff(metrics_to_compute, needs_target)
     if (verbose) {
       message("Note: ldiversity/tcloseness skipped (target_var not provided)")
+    }
+  }
+
+  # Validate extensions before the individual metric error handlers.
+  if (!is.logical(by_key) || length(by_key) != 1L || is.na(by_key))
+    stop("by_key must be TRUE or FALSE.")
+  views_table <- NULL
+  if (!is.null(survey_weights) || !is.null(known) || by_key) {
+    aux <- c(if (is.character(survey_weights)) survey_weights, if (is.character(known)) known)
+    if (any(aux %in% c(key_vars, target_var, distance_vars)))
+      stop("Auxiliary columns must be distinct from analysis variables.")
+    selected <- intersect(c("repu", "disco", "disdio", "tcap", "dcap"), metrics_to_compute)
+    if (length(selected)) {
+      views_table <- disclosure_views(X, Y, key_vars, target_var, compute = selected,
+                                      survey_weights = survey_weights, known = known,
+                                      by_key = by_key, na.rm = na.rm)
+      views_table <- views_table[views_table$unit != "record" | views_table$adjusted, , drop = FALSE]
+      rownames(views_table) <- NULL
+    } else {
+      .dv_resolve("survey_weights", survey_weights, X)
+      .dv_resolve("known", known, X)
+      message("No applicable disclosure views for the selected measures and target.")
+    }
+    # Keep auxiliary columns out of automatic variable selection and holdouts.
+    if (length(aux)) {
+      omit <- function(z) as.data.frame(z)[setdiff(names(z), aux)]
+      X <- omit(X)
+      Y <- omit(Y)
+      if (!is.null(holdout)) holdout <- omit(holdout)
     }
   }
 
@@ -933,6 +970,7 @@ disclosure_report.default <- function(X, Y,
     )
   )
 
+  if (!is.null(views_table)) report$views <- views_table
   class(report) <- "disclosure_report"
   return(report)
 }
@@ -965,6 +1003,14 @@ print.disclosure_report <- function(x, ...) {
 
   # Print summary table
   print(x$summary, row.names = FALSE)
+
+  if (!is.null(x$views)) {
+    cat("\n--------------------------------------------------------------\n")
+    cat("                  DISCLOSURE VIEWS\n")
+    cat("--------------------------------------------------------------\n\n")
+    print(x$views, row.names = FALSE)
+    cat("\n")
+  }
 
   cat("\n--------------------------------------------------------------\n")
   cat("                   OVERALL ASSESSMENT\n")
@@ -1154,6 +1200,7 @@ summary.disclosure_report <- function(object, ...) {
 
   summ$parameters <- object$parameters
 
+  if (!is.null(object$views)) summ$views <- object$views
   class(summ) <- "summary.disclosure_report"
   return(summ)
 }
@@ -1172,6 +1219,11 @@ print.summary.disclosure_report <- function(x, ...) {
   cat("Overall Risk:", x$overall_risk, "\n")
   cat("Metrics:", x$n_pass, "passed,", x$n_warn, "warnings,",
       "of", x$n_total, "total\n\n")
+  if (!is.null(x$views)) {
+    cat("Disclosure Views:\n")
+    print(x$views, row.names = FALSE)
+    cat("\n")
+  }
 
   rates <- x$summary_table[x$summary_table$metric %in%
     c("repU", "DiSCO", "DiSDiO", "DiSCO - DiSDiO"), , drop = FALSE]
