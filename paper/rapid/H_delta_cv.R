@@ -4,7 +4,8 @@
 ## training and held-out halves as in Table 4; every record is scored once as training and
 ## once as held-out record per repetition.
 ## Usage (from repo root): Rscript paper/rapid/H_delta_cv.R [repeats] [pkg_path] [set]
-## set = base (raw, CART; default) or mst (MST at epsilon 10, 1, 0.1 via H_mst_fold.py)
+## set = base (raw, CART; default), mst (MST at epsilon 1000, 10, 1, 0.1 via H_mst_fold.py) or
+## mst<epsilon>, e.g. mst10, for one level (to run the levels in parallel)
 args <- commandArgs(trailingOnly = TRUE)
 repeats <- if (length(args) >= 1) as.integer(args[1]) else 2L
 pkg <- if (length(args) >= 2 && nzchar(args[2]) && args[2] != "-") args[2] else NA
@@ -36,7 +37,9 @@ synths <- switch(set,
     raw  = function(d) d,
     cart = function(d, seed) synthpop::syn(d, method = "cart", m = 1, seed = seed,
                                            print.flag = FALSE)$syn),
-  mst = list(mst10 = mst(10), mst1 = mst(1), mst0.1 = mst(0.1)))
+  mst = list(mst1000 = mst(1000), mst10 = mst(10), mst1 = mst(1), mst0.1 = mst(0.1)),
+  setNames(list(mst(as.numeric(sub("^mst", "", set)))), set))
+th <- Sys.getenv("R_RANGER_NUM_THREADS", ""); if (nzchar(th)) options(ranger.num.threads = as.integer(th))
 
 res <- lapply(names(synths), function(nm) {
   t0 <- Sys.time()
