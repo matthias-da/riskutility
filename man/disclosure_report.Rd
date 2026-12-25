@@ -25,6 +25,9 @@ disclosure_report(X, ...)
   na.rm = TRUE,
   seed = NULL,
   verbose = TRUE,
+  survey_weights = NULL,
+  known = NULL,
+  by_key = FALSE,
   ...
 )
 }
@@ -68,36 +71,60 @@ right is not distinguishable from chance, and "WARNING" otherwise.}
 \item{seed}{integer, random seed for holdout sampling (default: NULL)}
 
 \item{verbose}{logical, print progress messages (default: TRUE)}
+
+\item{survey_weights}{Numeric weights or an original weight column name.}
+
+\item{known}{Logical vector or original column flagging publicly known targets.}
+
+\item{by_key}{Include proportions over distinct original keys.}
 }
 \value{
 An object of class "disclosure_report" containing:
 \itemize{
 \item results: list of individual metric results
+\item views: optional aggregate estimates from \code{\link{disclosure_views}},
+excluding ordinary unadjusted record rows. They do not affect status totals.
 \item summary: data frame with key metrics and pass/fail status
-\item overall_risk: character, overall risk assessment ("LOW", "MEDIUM", "HIGH")
+\item overall_risk: character, overall risk assessment ("LOW", "MEDIUM", "HIGH" or "N/A")
 \item n_pass: number of metrics that passed
 \item n_warn: number of metrics that warned/failed
+\item n_info: number of descriptive rows without a threshold
 \item parameters: list of input parameters used
 }
 }
 \description{
 Computes multiple disclosure risk metrics and produces a comprehensive report
 for data privacy assessment. Combines attribution-based measures
-(DCAP, TCAP, WEAP, DiSCO, RAPID), distance-based measures (DCR, NNDR, IMS,
+(DCAP, TCAP, WEAP, DiSCO, DiSDiO, RAPID), distance-based measures (DCR, NNDR, IMS,
 dRisk, hitting rate, RF Privacy), privacy models (k-anonymity, l-diversity,
 t-closeness), and membership inference attacks (singling out, linkability,
 NNAA, DOMIAS). Works for both synthetic and traditionally anonymized data.
 }
 \details{
+The repU, DiSCO, DiSDiO and TCAP rows use proportions. Their references
+show counts and denominators. UiO and UiS measure uniqueness within each
+file. UiOiS counts original singletons present at least once in the
+release, while repU requires exactly one occurrence in each file.
+Singleton copies counts all synthetic copies over synthetic size.
+DiSCO and DiSDiO use exact targets and all eligible original records.
+The gap counts correct synthetic certainties in originally mixed classes.
+CAP measures use the existing pooled quantile bins for numeric targets.
+Conditional TCAP uses only original rows matching a homogeneous synthetic
+key class. Matched and certain TCAP use all matched originals. See
+\code{\link{tcap}} for percentage-valued standalone results.
+A zero denominator gives N/A in the report. INFO rows have no decision
+threshold and do not determine the overall risk level.
+
 This function provides a one-stop assessment of disclosure risk
 by computing multiple complementary metrics across four families:
 
 \strong{Attribution-Based Metrics} (require key_vars and target_var):
 \itemize{
-\item dcap: Overall correct attribution probability
-\item tcap: Per-record attribution risk with categories
+\item dcap: Mean CAP, synthetic modal baseline and differential CAP
+\item tcap: Conditional, matched and certain TCAP and key match coverage
 \item weap: Within equivalence class attribution (on synthetic only)
-\item disco: Count of disclosive synthetic records
+\item disco: Original share correctly predicted by an unambiguous synthetic key
+\item disdio: Original share also unambiguous in the original file
 \item rapid: ML-based attribute inference risk, judged by the excess over chance and
 a permutation test (requires ranger package; see \code{rapid_alpha})
 }
@@ -114,6 +141,7 @@ a permutation test (requires ranger package; see \code{rapid_alpha})
 
 \strong{Privacy Models} (single-dataset, require key_vars):
 \itemize{
+\item repu: Uniqueness and replicated uniques on the keys alone
 \item kanonymity: Minimum equivalence class size
 \item ldiversity: Sensitive attribute diversity per EC (requires target_var)
 \item tcloseness: EMD between EC and overall distribution (requires target_var)
@@ -175,26 +203,26 @@ plot(report)
 \code{\link{individual_risk}}, \code{\link{singling_out}},
 \code{\link{linkability}}, \code{\link{nnaa}}, \code{\link{domias}}
 
-Other privacy-models: 
-\code{\link{attacker_risk}()},
-\code{\link{delta_presence}()},
-\code{\link{domias}()},
-\code{\link{drisk}()},
-\code{\link{epsilon_identifiability}()},
-\code{\link{individual_risk}()},
-\code{\link{inspect_record}()},
-\code{\link{kanonymity}()},
-\code{\link{ldiversity}()},
-\code{\link{linkability}()},
-\code{\link{merge_per_record}()},
-\code{\link{mia_classifier}()},
-\code{\link{population_uniqueness}()},
-\code{\link{recordLinkage}()},
-\code{\link{risk_by_group}()},
-\code{\link{singling_out}()},
-\code{\link{suda}()},
-\code{\link{tcloseness}()},
-\code{\link{top_at_risk}()}
+Other privacy-models:
+\code{\link[=attacker_risk]{attacker_risk()}},
+\code{\link[=delta_presence]{delta_presence()}},
+\code{\link[=domias]{domias()}},
+\code{\link[=drisk]{drisk()}},
+\code{\link[=epsilon_identifiability]{epsilon_identifiability()}},
+\code{\link[=individual_risk]{individual_risk()}},
+\code{\link[=inspect_record]{inspect_record()}},
+\code{\link[=kanonymity]{kanonymity()}},
+\code{\link[=ldiversity]{ldiversity()}},
+\code{\link[=linkability]{linkability()}},
+\code{\link[=merge_per_record]{merge_per_record()}},
+\code{\link[=mia_classifier]{mia_classifier()}},
+\code{\link[=population_uniqueness]{population_uniqueness()}},
+\code{\link[=recordLinkage]{recordLinkage()}},
+\code{\link[=risk_by_group]{risk_by_group()}},
+\code{\link[=singling_out]{singling_out()}},
+\code{\link[=suda]{suda()}},
+\code{\link[=tcloseness]{tcloseness()}},
+\code{\link[=top_at_risk]{top_at_risk()}}
 }
 \author{
 Matthias Templ

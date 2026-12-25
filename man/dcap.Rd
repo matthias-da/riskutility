@@ -45,7 +45,7 @@ dcap(X, ...)
 An object of class "dcap" containing:
 \itemize{
 \item cap_scores: per-record CAP values
-\item cap: mean CAP (raw correct-attribution probability; synthpop's CAPd)
+\item cap: mean correct-attribution probability over matched originals
 \item cap_median: median CAP
 \item dcap: differential CAP, \code{cap - baseline} (attribution risk above
 random guessing; Taub et al. 2018)
@@ -84,11 +84,11 @@ The baseline is computed as the maximum target category frequency in the
 synthetic data (Y), representing the best guess an intruder could make
 without any key information.
 
-\strong{Note:} This differs from synthpop's baseline computation, which uses
-the original data (X). The riskutility approach is more conservative: it
-measures what an intruder learns from synthetic data specifically, rather
-than from the original distribution. Both approaches are valid but answer
-slightly different questions.
+\strong{Note:} In synthpop 1.9-3, CAPd uses the original data alone.
+DCAPd uses synthetic conditional probabilities averaged over all original
+records, with zeros for unmatched keys. It does not subtract a baseline.
+For the same eligible records and categories, compare DCAPd to
+\code{100 * cap * n_matched / n_total} when there are matches.
 }
 
 \section{Gower threshold selection}{
@@ -148,10 +148,10 @@ Attribution Probability for Synthetic Data: An Exploration.
 \code{\link{synth_pair}} for creating a comparison pair,
 \code{\link{tcap}} for per-record CAP, \code{\link{disco}} for disclosive records
 
-Other attribution-risk: 
-\code{\link{disco}()},
-\code{\link{tcap}()},
-\code{\link{weap}()}
+Other attribution-risk:
+\code{\link[=disco]{disco()}},
+\code{\link[=tcap]{tcap()}},
+\code{\link[=weap]{weap()}}
 }
 \author{
 Matthias Templ

@@ -7,10 +7,10 @@
 # - baseCAPd: baseline CAP (per-key equivalence class weighted)
 # - CAPd: mean CAP computed within the original data alone
 # - CAPs: mean CAP for synthetic records
-# - DCAP: mean correct-attribution probability of original records under the
+# - attrib$DCAPd (formerly allCAPs$DCAP) gives the probability under the
 #   synthetic conditional distribution, with ALL original records in the
-#   denominator (unmatched records counting as zero). This is the dcap()
-#   estimand; tcap_mean is the same sum over matched records only.
+#   denominator (unmatched records counting as zero). riskutility uses
+#   matched originals for raw CAP and subtracts a baseline for DCAP.
 # - TCAP: redefined in synthpop 1.9-3. Up to 1.9-2 the denominator was all
 #   original records whose key occurs in the synthetic data (= riskutility's
 #   tcap_matched); from 1.9-3 synthpop follows Little et al. (2025) and
@@ -69,10 +69,34 @@ test_that("riskutility mean CAP matches synthpop CAPd with controlled data", {
   expect_equal(disc_sp$allCAPs$CAPd, 75, tolerance = 0.01)
   expect_equal(tcap_ru$tcap_mean * 100, disc_sp$allCAPs$CAPd, tolerance = 0.01)
 
-  # DCAP is the estimand-exact comparison (all records matched here, so
-  # tcap_mean and DCAP share the same denominator)
-  expect_equal(tcap_ru$tcap_mean * 100, as.numeric(disc_sp$allCAPs$DCAP),
-               tolerance = 0.01)
+  # All originals match here. Use exact names because DCAPb and DCAPs
+  # use different denominators in synthpop 1.9-3.
+  sp <- disc_sp$attrib[["DCAPd"]]
+  if (is.null(sp)) sp <- disc_sp$allCAPs[["DCAP"]]
+  expect_equal(tcap_ru$tcap_mean * 100, as.numeric(sp), tolerance = 0.01)
+})
+
+test_that("synthpop 1.9-3 disclosure agrees after accounting for unmatched originals", {
+  skip_on_cran()
+  skip_if_not_installed("synthpop", minimum_version = "1.9.3")
+  keys <- letters[1:4]
+  x <- data.frame(k = factor(c("a","b","c"), levels = keys),
+                  t = factor(c("yes","yes","no")))
+  y <- data.frame(k = factor(c("a","a","b","b","d"), levels = keys),
+                  t = factor(c("yes","yes","yes","no","no")))
+  sp <- synthpop::disclosure(y, x, keys = "k", target = "t", print.flag = FALSE)
+  r <- disclosure_report(x, y, "k", "t", verbose = FALSE,
+                         compute = c("repu","disco","disdio","tcap","dcap"))$results
+  expect_equal(r$repu$repu_pct, sp$ident$repU)
+  expect_equal(r$disco$pct_disco_original, sp$attrib$DiSCO)
+  expect_equal(r$disdio$pct_disdio, sp$attrib$DiSDiO)
+  expect_equal(r$tcap$tcap_conditional, sp$allCAPs$TCAP)
+  # Original scores are 1, 1/2 and missing. synthpop counts missing as 0.
+  d <- r$dcap
+  expect_equal(d$cap, 0.75)
+  expect_equal(d$dcap, 0.15)
+  expect_equal(sp$attrib$DCAPd, 50)
+  expect_equal(100 * d$cap * d$n_matched / d$n_total, sp$attrib$DCAPd)
 })
 
 test_that("riskutility computes valid CAP with SD2011 data (methodological note)", {

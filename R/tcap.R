@@ -31,11 +31,10 @@
 #' @return An object of class "tcap" containing:
 #' \itemize{
 #'   \item tcap_scores: numeric vector of per-record CAP values
-#'   \item tcap_mean: mean CAP across matched records. synthpop's DCAP is the
-#'     same sum divided by the number of all original records (unmatched
-#'     records counting as zero), so the two coincide exactly when every
-#'     original record has a key match; see \code{\link{dcap}} for the
-#'     synthpop-DCAP estimand itself.
+#'   \item tcap_mean: mean CAP across matched originals. In synthpop
+#'     1.9-3, DCAPd uses all originals and assigns zero to unmatched rows.
+#'     With the same eligible records and categories, multiply the matched
+#'     mean by the matched fraction and by 100 to compare with DCAPd.
 #'   \item tcap_max: maximum CAP (worst-case individual risk)
 #'   \item tcap_median: median CAP
 #'   \item tcap_certain: percentage of matched records at "certain" disclosure
@@ -318,8 +317,10 @@ tcap.default <- function(X, Y,
                        probs = seq(0, 1, length.out = cont_bins + 1),
                        na.rm = TRUE)
     breaks <- unique(breaks)
-    target_X <- cut(target_X, breaks = breaks, include.lowest = TRUE)
-    target_Y <- cut(target_Y, breaks = breaks, include.lowest = TRUE)
+    if (length(breaks) > 1L) {
+      target_X <- cut(target_X, breaks = breaks, include.lowest = TRUE)
+      target_Y <- cut(target_Y, breaks = breaks, include.lowest = TRUE)
+    }
   }
 
   # Compute baseline (modal target frequency in synthetic data)
@@ -335,13 +336,9 @@ tcap.default <- function(X, Y,
 
   if (method == "exact") {
     # Vectorized exact matching using data.table for O(n + m) performance
-    # Create key signature using fast vectorized paste
-    make_key <- function(df, vars) {
-      do.call(paste, c(df[, vars, drop = FALSE], sep = "|"))
-    }
-
-    keys_X <- make_key(X, key_vars)
-    keys_Y <- make_key(Y, key_vars)
+    ids <- .disclosure_keys(X, Y, key_vars)
+    keys_X <- ids$x
+    keys_Y <- ids$y
 
     # Build lookup tables using data.table
     dt_Y <- data.table::data.table(
@@ -600,7 +597,7 @@ print.summary.tcap <- function(x, ...) {
   cat("Method:", x$method, "\n\n")
 
   cat("CAP Statistics:\n")
-  cat("  Mean (CAPd):", round(x$tcap_mean, 4), "\n")
+  cat("  Mean CAP (matched):", round(x$tcap_mean, 4), "\n")
   cat("  Max:", round(x$tcap_max, 4), "\n")
   cat("  Median:", round(x$tcap_median, 4), "\n")
   cat("  SD:", round(x$tcap_sd, 4), "\n")

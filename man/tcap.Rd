@@ -57,11 +57,10 @@ for their definitions and the mapping to synthpop versions.}
 An object of class "tcap" containing:
 \itemize{
 \item tcap_scores: numeric vector of per-record CAP values
-\item tcap_mean: mean CAP across matched records. synthpop's DCAP is the
-same sum divided by the number of all original records (unmatched
-records counting as zero), so the two coincide exactly when every
-original record has a key match; see \code{\link{dcap}} for the
-synthpop-DCAP estimand itself.
+\item tcap_mean: mean CAP across matched originals. In synthpop
+1.9-3, DCAPd uses all originals and assigns zero to unmatched rows.
+With the same eligible records and categories, multiply the matched
+mean by the matched fraction and by 100 to compare with DCAPd.
 \item tcap_max: maximum CAP (worst-case individual risk)
 \item tcap_median: median CAP
 \item tcap_certain: percentage of matched records at "certain" disclosure
@@ -267,10 +266,10 @@ Synthetic Data. arXiv:2406.16826.
 \code{\link{dcap}} for the differential measure comparing to baseline,
 \code{\link{weap}} for within equivalence class attribution probability
 
-Other attribution-risk: 
-\code{\link{dcap}()},
-\code{\link{disco}()},
-\code{\link{weap}()}
+Other attribution-risk:
+\code{\link[=dcap]{dcap()}},
+\code{\link[=disco]{disco()}},
+\code{\link[=weap]{weap()}}
 }
 \author{
 Matthias Templ

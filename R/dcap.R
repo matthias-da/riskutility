@@ -20,7 +20,7 @@
 #' @return An object of class "dcap" containing:
 #' \itemize{
 #'   \item cap_scores: per-record CAP values
-#'   \item cap: mean CAP (raw correct-attribution probability; synthpop's CAPd)
+#'   \item cap: mean correct-attribution probability over matched originals
 #'   \item cap_median: median CAP
 #'   \item dcap: differential CAP, \code{cap - baseline} (attribution risk above
 #'     random guessing; Taub et al. 2018)
@@ -53,11 +53,11 @@
 #' synthetic data (Y), representing the best guess an intruder could make
 #' without any key information.
 #'
-#' \strong{Note:} This differs from synthpop's baseline computation, which uses
-#' the original data (X). The riskutility approach is more conservative: it
-#' measures what an intruder learns from synthetic data specifically, rather
-#' than from the original distribution. Both approaches are valid but answer
-#' slightly different questions.
+#' \strong{Note:} In synthpop 1.9-3, CAPd uses the original data alone.
+#' DCAPd uses synthetic conditional probabilities averaged over all original
+#' records, with zeros for unmatched keys. It does not subtract a baseline.
+#' For the same eligible records and categories, compare DCAPd to
+#' \code{100 * cap * n_matched / n_total} when there are matches.
 #'
 #' @section Gower threshold selection:
 #' When \code{method = "gower"}, the \code{gower_threshold} parameter determines
@@ -196,8 +196,10 @@ dcap.default <- function(X, Y,
                        probs = seq(0, 1, length.out = cont_bins + 1),
                        na.rm = TRUE)
     breaks <- unique(breaks)
-    target_X <- cut(target_X, breaks = breaks, include.lowest = TRUE)
-    target_Y <- cut(target_Y, breaks = breaks, include.lowest = TRUE)
+    if (length(breaks) > 1L) {
+      target_X <- cut(target_X, breaks = breaks, include.lowest = TRUE)
+      target_Y <- cut(target_Y, breaks = breaks, include.lowest = TRUE)
+    }
   }
 
   # Compute baseline (random guessing probability)
@@ -211,13 +213,9 @@ dcap.default <- function(X, Y,
 
   if (method == "exact") {
     # Vectorized exact matching using data.table for O(n + m) performance
-    # Create key signature using fast vectorized paste
-    make_key <- function(df, vars) {
-      do.call(paste, c(df[, vars, drop = FALSE], sep = "|"))
-    }
-
-    keys_X <- make_key(X, key_vars)
-    keys_Y <- make_key(Y, key_vars)
+    ids <- .disclosure_keys(X, Y, key_vars)
+    keys_X <- ids$x
+    keys_Y <- ids$y
 
     # Build lookup tables using data.table for fast grouping
     dt_Y <- data.table::data.table(
@@ -285,7 +283,7 @@ dcap.default <- function(X, Y,
   results <- list(
     cap_scores = cap_scores,
     n_matches = n_matches,
-    cap = cap_mean,                 # raw mean CAP (= synthpop's CAPd)
+    cap = cap_mean,                 # raw mean CAP over matched originals
     cap_median = cap_med,
     dcap = cap_mean - baseline,     # differential CAP = mean CAP - baseline (Taub et al. 2018)
     dcap_median = cap_med - baseline,

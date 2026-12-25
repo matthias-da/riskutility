@@ -1,3 +1,16 @@
+# Development version
+
+* Added `disclosure_views()` and optional `survey_weights`, `known` and
+  `by_key` arguments to `disclosure_report()`. Default report results,
+  ordering and handling remain unchanged.
+* `repu()` counts key patterns unique in both files and retains the synthetic
+  copy share in `ims`. `disco()` adds original-record counts for exact matches.
+  `disdio()` counts correct disclosures also determined in the original file.
+* `disclosure_report()` reports these proportions with counts, TCAP variants
+  and coverage, and the difference between CAP and the synthetic modal baseline.
+  The DiSCO row now uses original records. Legacy synthetic counts remain in
+  `results$disco`. Descriptive rows have no decision threshold.
+
 # riskutility 0.3.0
 
 RAPID (`rapid()` and its companion functions) is rebuilt on the measure of the RAPID paper
