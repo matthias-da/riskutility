@@ -23,6 +23,7 @@ into `paper/rapid/data/` (not version-controlled).
 | Figure 5 | `G_qi_contribution.R`, then `G_plot.R` | `results/G_qi_contribution_summary.csv`, `results/plot_adult_qi_contribution.pdf` |
 | Null columns of Tables 3 and 4 | `E_nulls.R` (release 1), `E3_nulls_scenarios.R` (all releases of Table 3), `E2_nulls_releases.R` (all releases of Table 4, columns null and excess) | `results/E_nulls.rds`, `results/E3_nulls_scenarios.csv`, `results/E2_nulls_releases.csv` |
 | Repeated estimate of Delta (Section 5.2) | `H_delta_cv.R 20 - base`, then `H_delta_cv.R 20 - mst1000` and likewise `mst10`, `mst1`, `mst0.1` (calls `H_mst_fold.py`) | `results/H_delta_cv_r20.csv`, `results/H_delta_cv_r20_mst<epsilon>.csv` |
+| Difference in mean confidence for a single release, adjusted for a conditional baseline (Section 5.2) | `T_covariate_delta.R releases` (after Table 4, steps 1 and 2), `T_covariate_delta.R splits 1 10`, then `T_covariate_delta.R summary` | `results/T_releases.csv`, `results/T_splits.csv` |
 | Checks for Section 5.2 (lookup attacker, area under the ROC curve, Delta by class) | `N_adult_checks.R` (after Table 4, steps 1 and 2, and `H_delta_cv.R 20 - base`) | `results/N_adult_checks.csv` |
 | Section 5.2, continuous attribute (age), and Section 7.3 (capital gain) | `J_band_examples.R adult` (after Table 4, steps 1 and 2), then `J_CV_SCALE=normal J_band_examples.R cv` | `results/J_adult_summary.csv`, `results/J_cv_age_normal_r10.csv` |
 | Figure 6 and the curves of Sections 6.1 and 6.2 (dependency strength, threshold) | `R_sim_figure6.R` | `results/R_dependency.csv`, `results/R_threshold.csv`, `results/plot_sim1_and_sim2_combined.pdf` |
@@ -58,7 +59,7 @@ Python 3.11.9, `smartnoise-synth` 1.0.8 with `mbi` 1.1.0 and `opendp` 0.14.2, `a
 ## Reproducibility
 
 The files in `results/` were computed in the environment above: experiments B, C, F and G in
-November 2026, the others between 13 and 22 December 2026. Where we repeated a run in this
+November 2026, the others between 13 and 25 December 2026. Where we repeated a run in this
 environment (A3, J, M, O, Q, R), it reproduced the result file exactly. Two things limit this.
 
 **MST.** `smartnoise-synth` draws the privacy noise of MST with the secure generator of OpenDP,
