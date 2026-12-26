@@ -580,3 +580,25 @@ test_that("Clopper-Pearson at k = 0 and k = n has bounds 0 and 1", {
   expect_equal(ci1[1, 2], 1)
   expect_lt(ci1[1, 1], 1)
 })
+
+test_that("the printed threshold selection does not recommend a threshold", {
+  obj <- structure(list(
+    threshold_star = 0.5, rapid = 0.4, chance = 0.2, excess = 0.2, alpha = 0.05,
+    n_permutations = 99, is_categorical = TRUE, rule = list(direction = "above"),
+    results = data.frame(threshold = c(0.3, 0.5, 0.7), rapid_obs = c(0.6, 0.4, 0.1),
+                         chance = c(0.3, 0.2, 0.1), null_quantile = c(0.35, 0.25, 0.15),
+                         significant = c(TRUE, TRUE, FALSE))
+  ), class = "rapid_threshold")
+  printed <- format(obj)
+  expect_true("Significance threshold: tau = 0.5" %in% printed)
+  expect_false(any(grepl("recommend", printed, ignore.case = TRUE)))
+
+  smry <- structure(list(
+    rule = "rule", label = "tau", threshold_range = c(0.3, 0.7), n_thresholds = 3,
+    n_significant = 2, pct_significant = 200 / 3, alpha = 0.05, n_permutations = 99,
+    threshold_star = 0.5, rapid = 0.4, chance = 0.2, excess = 0.2, results = obj$results
+  ), class = "summary.rapid_threshold")
+  printed <- format(smry)
+  expect_true("Significance threshold: tau = 0.5" %in% printed)
+  expect_false(any(grepl("recommend", printed, ignore.case = TRUE)))
+})

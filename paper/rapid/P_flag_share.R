@@ -1,4 +1,4 @@
-## Figure 7: share of flagged records by age and education at kappa = 10 (50 runs), from
+## Figure 8: share of flagged records by age and education at kappa = 10 (50 runs), from
 ## results/O_sim_checks.rds (run O_sim_checks.R first). Points: mean share over the runs; bars: one
 ## standard deviation across runs.
 suppressPackageStartupMessages(library(ggplot2))

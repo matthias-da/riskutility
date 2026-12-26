@@ -1,4 +1,4 @@
-## Experiment R: dependency strength and threshold sensitivity (Sections 6.1 and 6.2, Figure 6).
+## Experiment R: dependency strength and threshold sensitivity (Sections 6.1 and 6.2, Figure 7).
 ## Design and seeds of the simulation scripts of the first submission (O. Thees): 101 values of kappa
 ## and 5 x 19 combinations of kappa and tau, 10 replications each, n = 1000, CART, random forest.
 source("paper/rapid/common.R")

@@ -44,7 +44,8 @@
 #'
 #' The selected threshold is exploratory. \code{threshold_star} says up to
 #' which strictness the release still shows a RAPID above chance. The print
-#' calls it "Recommended". It is no advice to report RAPID at that threshold.
+#' calls it "Significance threshold". It is no advice to report RAPID at that
+#' threshold.
 #' At \code{threshold_star} RAPID can rest on few records (7 of 200 in the
 #' last example). For a report, fix the threshold before looking at the
 #' data, and use \code{plot()} of the selection to show how RAPID depends on
@@ -89,7 +90,7 @@
 #' \describe{
 #'   \item{threshold_star}{Selected threshold, the strictest significant one
 #'     of the grid, or \code{NA} if no threshold is significant. The print
-#'     calls it "Recommended". It is exploratory, see Details.}
+#'     calls it "Significance threshold". It is exploratory, see Details.}
 #'   \item{results}{Data frame with columns \code{threshold}, \code{rapid_obs},
 #'     \code{chance} (mean of the null distribution), \code{null_quantile} and
 #'     \code{significant} (\code{rapid_obs > null_quantile}).}
@@ -312,7 +313,7 @@ format.rapid_threshold <- function(x, digits = 3, ...) {
     if (is.na(x$threshold_star)) {
       "No threshold is significant."
     } else {
-      c(paste0("Recommended ", label, " = ", format(x$threshold_star)),
+      c(paste0("Significance threshold: ", label, " = ", format(x$threshold_star)),
         paste0("RAPID = ", f(x$rapid), ", chance level = ", f(x$chance), ", excess = ",
                f(x$excess)))
     },
@@ -366,7 +367,7 @@ format.summary.rapid_threshold <- function(x, ...) {
     if (is.na(x$threshold_star)) {
       "No threshold is significant."
     } else {
-      c(paste0("Recommended ", x$label, " = ", format(x$threshold_star)),
+      c(paste0("Significance threshold: ", x$label, " = ", format(x$threshold_star)),
         paste0("RAPID = ", f(x$rapid), ", chance level = ", f(x$chance), ", excess = ",
                f(x$excess)))
     },

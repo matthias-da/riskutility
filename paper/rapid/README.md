@@ -3,10 +3,11 @@
 Scripts for the revision of *RAPID: Risk of Attribute Prediction-Induced Disclosure* (Templ, Thees,
 Müller): the motivating example (Section 1.6), the main results for UCI Adult (Section 5, Table 2,
 Figure 4), the attack scenarios and the risk contribution of each quasi-identifier (Section 5.1,
-Table 3, Figure 5), anonymization schemes, held-out records and Anonymeter (Section 5.2, Table 4),
-the simulation study (Sections 6.1 to 6.3, Figures 6 and 7), the permutation-null and
+Table 3, Figure 5), anonymization schemes, held-out records and Anonymeter (Section 5.2, Table 4,
+Figure 6),
+the simulation study (Sections 6.1 to 6.3, Figures 7 and 8), the permutation-null and
 threshold-selection checks, and the baseline-normalized measure for continuous attributes
-(Sections 2.3, 5.2 and 6.4, Table 5, Figures 3 and 8).
+(Sections 2.3, 5.2 and 6.4, Table 5, Figures 3 and 9).
 
 Run all scripts from the root of this repository. The UCI Adult data are downloaded on first use
 into `paper/rapid/data/` (not version-controlled).
@@ -24,17 +25,18 @@ into `paper/rapid/data/` (not version-controlled).
 | Null columns of Tables 3 and 4 | `E_nulls.R` (release 1), `E3_nulls_scenarios.R` (all releases of Table 3), `E2_nulls_releases.R` (all releases of Table 4, columns null and excess) | `results/E_nulls.rds`, `results/E3_nulls_scenarios.csv`, `results/E2_nulls_releases.csv` |
 | Repeated estimate of Delta (Section 5.2) | `H_delta_cv.R 20 - base`, then `H_delta_cv.R 20 - mst1000` and likewise `mst10`, `mst1`, `mst0.1` (calls `H_mst_fold.py`) | `results/H_delta_cv_r20.csv`, `results/H_delta_cv_r20_mst<epsilon>.csv` |
 | Difference in mean confidence for a single release, adjusted for a conditional baseline (Section 5.2) | `T_covariate_delta.R releases` (after Table 4, steps 1 and 2), `T_covariate_delta.R splits 1 10`, then `T_covariate_delta.R summary` | `results/T_releases.csv`, `results/T_splits.csv` |
+| Figure 6 (design of the comparisons in Section 5.2, schematic, no data) | `U_design_figure.R` | `results/plot_delta_design.pdf` |
 | Checks for Section 5.2 (lookup attacker, area under the ROC curve, Delta by class) | `N_adult_checks.R` (after Table 4, steps 1 and 2, and `H_delta_cv.R 20 - base`) | `results/N_adult_checks.csv` |
 | Section 5.2, continuous attribute (age), and Section 7.3 (capital gain) | `J_band_examples.R adult` (after Table 4, steps 1 and 2), then `J_CV_SCALE=normal J_band_examples.R cv` | `results/J_adult_summary.csv`, `results/J_cv_age_normal_r10.csv` |
-| Figure 6 and the curves of Sections 6.1 and 6.2 (dependency strength, threshold) | `R_sim_figure6.R` | `results/R_dependency.csv`, `results/R_threshold.csv`, `results/plot_sim1_and_sim2_combined.pdf` |
+| Figure 7 and the curves of Sections 6.1 and 6.2 (dependency strength, threshold) | `R_sim_figure6.R` | `results/R_dependency.csv`, `results/R_threshold.csv`, `results/plot_sim1_and_sim2_combined.pdf` |
 | Section 6.1, attacker knowledge | `C_simulation.R` | `results/C_simulation.rds` |
 | Sections 6.1 and 6.3, permutation null by dependence and flagged records | `O_sim_checks.R` | `results/O_null_by_kappa.csv`, `results/O_flag_share.csv`, `results/O_sim_checks.rds` |
-| Figure 7 | `P_flag_share.R` (after `O_sim_checks.R`) | `results/plot_sim3_flag_share.pdf` |
+| Figure 8 | `P_flag_share.R` (after `O_sim_checks.R`) | `results/plot_sim3_flag_share.pdf` |
 | Table 5 and Section 6.4 (continuous attributes, band scales) | `I_band_sim.R 20` (needs `band_types.R`) | `results/I_band_sim_r20.csv` |
 | Same design with n = 200 (not reported in the paper) | `I_band_sim.R 20 - - - 200` | `results/I_band_sim_r20_n200.csv` |
 | Section 6.4, width curve and permutation tests | `J_band_examples.R extras - - 199` | `results/J_extras.rds` |
 | Ideal attacker (Sections 6.4 and 7.3) | `K_band_ideal.R` | `results/K_band_ideal.csv`, `results/K_band_ideal_part2.csv` |
-| Figure 3 (band rule, schematic) and Figure 8 (band scales, Appendix C) | `L_band_figures.R` (needs `band_types.R`) | `results/plot_band_anatomy.pdf`, `results/plot_band_scales.pdf`, `results/L_band_scales.csv` |
+| Figure 3 (band rule, schematic) and Figure 9 (band scales, Appendix C) | `L_band_figures.R` (needs `band_types.R`) | `results/plot_band_anatomy.pdf`, `results/plot_band_scales.pdf`, `results/L_band_scales.csv` |
 | Numerical checks of the propositions, theorems and the corollary (Section 3, Appendix A) | `S_theory_checks.R` | `results/S_theorem34.csv`, `results/S_exact.csv` |
 | tau* (Section 7.4) | `F_threshold_select.R` | `results/F_threshold_select.rds` |
 | By-class diagnostic | `D_null_check.R` | `results/D_null_check.rds` |

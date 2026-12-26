@@ -28,8 +28,8 @@ it. The section "Changes in 0.3.0" of `?rapid` lists these calls too.
   is 10 %), as in the RAPID paper. `num_epsilon = 10` is now `num_epsilon = 0.1`. A relative
   tolerance of 1 or more is still read as percent, with a warning.
 * `rapid_threshold_select()` under the point rule takes its grid `epsilon_range` as proportions
-  (default `seq(0.01, 0.5, by = 0.02)`) and recommends the smallest significant tolerance, the
-  strictest one. 0.2.0 recommended the largest, the least strict. The 0.2.0 choice is
+  (default `seq(0.01, 0.5, by = 0.02)`) and selects the smallest significant tolerance, the
+  strictest one. 0.2.0 selected the largest, the least strict. The 0.2.0 choice is
   `max(res$results$threshold[res$results$significant])`. A grid with a value of 1 or more, such
   as the 0.2.0 grid `seq(1, 50, by = 2)`, is read as percent with a warning, as `num_epsilon` in
   `rapid()`.
